@@ -8,15 +8,20 @@ using StajEvrak.Api.Services;
 using StajEvrak.Api.Extensions;
 
 // Gizli ayarlar (JWT anahtarı, admin şifresi) .env dosyasından okunur.
+// Uygulama başka bir klasörden başlatılsa da proje klasöründeki .env bulunur.
 DotNetEnv.Env.NoClobber().TraversePath().Load();
+var projectEnvFile = Path.Combine(DatabasePath.ProjectDirectory ?? ".", ".env");
+if (File.Exists(projectEnvFile))
+    DotNetEnv.Env.NoClobber().Load(projectEnvFile);
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
+var connectionString = DatabasePath.Resolve(
+    builder.Configuration.GetConnectionString("Default"), builder.Environment.ContentRootPath);
+builder.Services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
 
 builder.Services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
 builder.Services.AddScoped<AuthService>();
@@ -25,6 +30,7 @@ builder.Services.AddScoped<DocumentService>();
 builder.Services.AddScoped<StudentDatasetMatcher>();
 builder.Services.AddDatasetModule();
 builder.Services.AddDocumentUploadModule();
+builder.Services.AddValidationModule();
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.Configure<JwtOptions>(jwtSection);
@@ -108,6 +114,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     db.Database.Migrate();
+    app.Logger.LogInformation("Veritabanı dosyası: {DbPath}", DatabasePath.FileOf(connectionString));
 
     var adminSeed = builder.Configuration.GetSection(AdminSeedOptions.SectionName).Get<AdminSeedOptions>()
                     ?? new AdminSeedOptions();

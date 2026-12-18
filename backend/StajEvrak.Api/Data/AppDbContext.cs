@@ -40,6 +40,9 @@ public class AppDbContext : DbContext
                 .HasValue<Admin>(Roles.Admin);
         });
 
+        modelBuilder.Entity<Student>()
+            .Property(s => s.GoogleFormUrl).HasColumnName("google_form_url").HasMaxLength(500);
+
         modelBuilder.Entity<LoginLog>(e =>
         {
             e.ToTable("login_logs");
@@ -108,6 +111,9 @@ public class AppDbContext : DbContext
             e.Property(d => d.IsReadyForSubmission).HasColumnName("is_ready_for_submission");
             e.Property(d => d.ComparisonReport).HasColumnName("comparison_report");
             e.Property(d => d.UploadedAt).HasColumnName("uploaded_at");
+            e.Property(d => d.GoogleFormStatus).HasColumnName("google_form_status").HasMaxLength(20)
+                .IsRequired().HasDefaultValue(GoogleFormStatus.Yok);
+            e.Property(d => d.GoogleFormError).HasColumnName("google_form_error");
 
             e.HasOne(d => d.User).WithMany().HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(d => d.Status);

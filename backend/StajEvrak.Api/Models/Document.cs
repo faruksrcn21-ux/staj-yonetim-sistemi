@@ -18,6 +18,10 @@ public class Document
     public string? ComparisonReport { get; private set; }
     public DateTime UploadedAt { get; private set; }
 
+    // Google Form'a gönderim durumu: yok / gonderildi / hata (GoogleFormStatus sabitleri).
+    public string GoogleFormStatus { get; private set; } = Models.GoogleFormStatus.Yok;
+    public string? GoogleFormError { get; private set; }
+
     private Document() { }
 
     public Document(int userId, string fileName, string filePath, string fileExtension,
@@ -33,6 +37,30 @@ public class Document
     }
 
     public bool IsCompleted => Status == DocumentStatus.Tamamlandi;
+
+    // Elle girilen bilgiler yüklemeden sonra da kaydedilebilir. Eski sonuçlar silinir ve belge
+    // tekrar Yüklendi olur; ardından karşılaştırma + kurallar yeniden çalıştırılır.
+    // Tamamlandı belgeyi öğrencinin değiştirememesi CheckDocumentAccess ile sağlanır (admin değiştirebilir).
+    public void UpdateManualFormData(string? manualFormData)
+    {
+        ManualFormData = manualFormData;
+        ParsedData = null;
+        IsReadyForSubmission = false;
+        ComparisonReport = null;
+        Status = DocumentStatus.Yuklendi;
+    }
+
+    public void MarkGoogleFormSent()
+    {
+        GoogleFormStatus = Models.GoogleFormStatus.Gonderildi;
+        GoogleFormError = null;
+    }
+
+    public void MarkGoogleFormFailed(string error)
+    {
+        GoogleFormStatus = Models.GoogleFormStatus.Hata;
+        GoogleFormError = error;
+    }
 
     public void StartReview()
     {

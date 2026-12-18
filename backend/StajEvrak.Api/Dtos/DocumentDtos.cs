@@ -15,11 +15,14 @@ public record DocumentResponse(
     string? ComparisonReport,
     string? ParsedData,
     string? ManualFormData,
-    DateTime UploadedAt)
+    DateTime UploadedAt,
+    string GoogleFormStatus,
+    string? GoogleFormError)
 {
     public static DocumentResponse From(Document d) => new(
         d.Id, d.UserId, d.User?.Username, d.FileName, d.FileExtension, d.Status,
-        d.IsReadyForSubmission, d.ComparisonReport, d.ParsedData, d.ManualFormData, d.UploadedAt);
+        d.IsReadyForSubmission, d.ComparisonReport, d.ParsedData, d.ManualFormData, d.UploadedAt,
+        d.GoogleFormStatus, d.GoogleFormError);
 }
 
 public class MarkDefectiveRequest

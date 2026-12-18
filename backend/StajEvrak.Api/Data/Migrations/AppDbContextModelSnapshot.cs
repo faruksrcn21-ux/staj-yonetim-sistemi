@@ -188,6 +188,18 @@ namespace StajEvrak.Api.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("file_path");
 
+                    b.Property<string>("GoogleFormError")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("google_form_error");
+
+                    b.Property<string>("GoogleFormStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("yok")
+                        .HasColumnName("google_form_status");
+
                     b.Property<bool>("IsReadyForSubmission")
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_ready_for_submission");
@@ -310,6 +322,11 @@ namespace StajEvrak.Api.Data.Migrations
             modelBuilder.Entity("StajEvrak.Api.Models.Student", b =>
                 {
                     b.HasBaseType("StajEvrak.Api.Models.BaseUser");
+
+                    b.Property<string>("GoogleFormUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("google_form_url");
 
                     b.HasDiscriminator().HasValue("ROLE_STUDENT");
                 });
