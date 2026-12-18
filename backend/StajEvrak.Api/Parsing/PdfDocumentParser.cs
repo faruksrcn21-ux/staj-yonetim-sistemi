@@ -1,3 +1,4 @@
+using StajEvrak.Api.Ocr;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
 
@@ -5,8 +6,13 @@ namespace StajEvrak.Api.Parsing;
 
 // PDF'te tablo yoktur, sadece konumlu kelimeler vardır; aynı hizadakiler tek satırda birleştirilir.
 // Satır içinde büyük boşlukla ayrılan kelime grupları ayrı hücre sayılır (tablonun sütunları).
+// Metni olmayan PDF (taranmış belge) görüntü işleme API'si ile okunur.
 public class PdfDocumentParser : DocumentParserBase
 {
+    private readonly OcrServiceClient _ocr;
+
+    public PdfDocumentParser(OcrServiceClient ocr) => _ocr = ocr;
+
     // Dikey konum farkı bundan küçük olan kelimeler aynı satır sayılır.
     private const double LineTolerance = 3.0;
 
@@ -35,9 +41,9 @@ public class PdfDocumentParser : DocumentParserBase
             pageIndex++;
         }
 
+        // Taranmış PDF: sayfa bir görüntüdür, metni OCR okur.
         if (lines.Count == 0)
-            return ParsedDocument.NotReadable(
-                "PDF'te okunabilir metin bulunamadı; belge taranmış bir görüntü olabilir.");
+            return _ocr.Analyze(filePath);
 
         return ParsedDocument.Readable(lines, cells: cells);
     }

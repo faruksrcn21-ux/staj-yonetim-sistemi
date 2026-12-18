@@ -33,6 +33,35 @@ public static class Ek16Fields
             "sağlık yardım statüsü", "sağlık yardımı statüsü"),
     };
 
+    // "STAJ YAPILAN YERİN" bölümü. Veri setinde karşılığı yok; kurallar ve elle girilenle karşılaştırma için okunur.
+    public static readonly IReadOnlyList<Ek16Field> Workplace = new Ek16Field[]
+    {
+        new TextField(Ek16Keys.IsyeriAdi, "Staj yeri adı", "adı", "adi"),
+        new YesNoField(Ek16Keys.Yurtdisi, "Yurt dışı stajı", "yurtdışı stajı mı", "yurtdışı stajımı", "yurt dışı stajı mı"),
+        new TextField(Ek16Keys.HizmetAlani, "Hizmet alanı", "hizmet alanı"),
+        new DateField(Ek16Keys.StajBaslangic, "Staj başlama tarihi", "staj başlama tarihi", "staj başlangıç tarihi"),
+        new PhoneField(Ek16Keys.IsyeriTelefon, "Staj yeri telefon", "telefon no", "telefon"),
+        new DateField(Ek16Keys.StajBitis, "Staj bitiş tarihi", "staj bitiş tarihi"),
+        new PhoneField(Ek16Keys.IsyeriFaks, "Staj yeri faks", "faks no", "faks"),
+        new DigitsField(Ek16Keys.StajGunSayisi, "Staj gün sayısı", "staj gün sayısı"),
+        new EmailField(Ek16Keys.IsyeriEmail, "Staj yeri e-posta", "e-posta adresi", "e-posta"),
+        new YesNoField(Ek16Keys.HaftaSonuCalisiliyor, "Hafta sonu çalışılıyor mu", "hafta sonu çalışılıyor mu"),
+        new TextField(Ek16Keys.IsyeriWeb, "Web adresi", "web adresi"),
+        new DigitsField(Ek16Keys.CalisanSayisi, "Çalışan sayısı", "çalışan sayısı"),
+        new DigitsField(Ek16Keys.MuhendisSayisi, "Mühendis sayısı", "mühendis sayısı"),
+        new YesNoField(Ek16Keys.UcretAliyor, "Ücret alıyor mu", "ücret alıyor mu"),
+        new TextField(Ek16Keys.IsyeriAdres, "Staj yeri adresi", "adres bilgisi", "adres"),
+    };
+
+    // "İŞVEREN VEYA YETKİLİNİN" bölümü.
+    public static readonly IReadOnlyList<Ek16Field> Employer = new Ek16Field[]
+    {
+        new TextField(Ek16Keys.IsverenAdSoyad, "İşveren adı soyadı", "adı soyadı", "ad soyad"),
+        new TextField(Ek16Keys.IsverenUnvan, "İşveren görevi / unvanı", "görev unvanı", "görevi unvanı", "unvanı"),
+        new EmailField(Ek16Keys.IsverenEmail, "İşveren e-posta", "e-posta adresi", "e-posta"),
+        new PhoneField(Ek16Keys.IsverenTelefon, "İşveren telefon", "telefon no", "telefon"),
+    };
+
     // Ek-16'da iki alan tek hücrede durur; değer "/" işaretinden bölünür.
     public static readonly IReadOnlyList<(string Label, Ek16Field[] Fields)> Combined = new[]
     {
