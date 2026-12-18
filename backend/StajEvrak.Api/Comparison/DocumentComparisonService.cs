@@ -2,15 +2,18 @@ using System.Text.Json;
 using StajEvrak.Api.Models;
 using StajEvrak.Api.Parsing;
 using StajEvrak.Api.Services;
+using StajEvrak.Api.Validation;
 
 namespace StajEvrak.Api.Comparison;
 
 public record FieldMismatch(string Field, string Label, string? Entered, string? Found, string Source);
 
-public record ComparisonReport(string Note, IReadOnlyList<FieldMismatch> Mismatches);
+// Issues: Bölüm 6 kurallarının sonuçları (ValidationEngine).
+public record ComparisonReport(string Note, IReadOnlyList<FieldMismatch> Mismatches, IReadOnlyList<ValidationIssue> Issues);
 
 // Forma girilen bilgiler belgeden okunanla ve veri setindeki kayıtla karşılaştırılır.
-// Uyuşmazlık yoksa belge admin onayını bekler, varsa Hatalı/Eksik olur.
+// Ardından kurallar çalışır. Uyuşmazlık ya da error seviyesinde kural sonucu yoksa belge admin onayını bekler,
+// varsa Hatalı/Eksik olur. Elle giriş yapılmamışsa belge teslime hazır sayılmaz.
 public class DocumentComparisonService
 {
     public const string SourceDocument = "belge";
@@ -20,11 +23,14 @@ public class DocumentComparisonService
 
     private readonly Ek16FieldExtractor _extractor;
     private readonly StudentDatasetMatcher _matcher;
+    private readonly ValidationEngine _validation;
 
-    public DocumentComparisonService(Ek16FieldExtractor extractor, StudentDatasetMatcher matcher)
+    public DocumentComparisonService(Ek16FieldExtractor extractor, StudentDatasetMatcher matcher,
+                                     ValidationEngine validation)
     {
         _extractor = extractor;
         _matcher = matcher;
+        _validation = validation;
     }
 
     public async Task CompareAndRecordAsync(Document document, ParsedDocument parsed)
@@ -34,8 +40,9 @@ public class DocumentComparisonService
         var record = await _matcher.FindForUserAsync(document.UserId);
         var fromDataset = record is null ? null : Ek16Fields.FromDataset(record);
 
+        var manualEntered = entered.Count > 0;
         var mismatches = new List<FieldMismatch>();
-        foreach (var field in Ek16Fields.All)
+        foreach (var field in manualEntered ? Ek16Fields.All : [])
         {
             entered.TryGetValue(field.Key, out var value);
 
@@ -46,18 +53,26 @@ public class DocumentComparisonService
                 mismatches.Add(new(field.Key, field.Label, field.Display(value), field.Display(fromDataset[field.Key]), SourceDataset));
         }
 
+        var issues = _validation.Validate(
+            new ValidationContext(entered, fromDocument, record, parsed.Ocr, document.UploadedAt));
+
         var unrecognizedDocument = parsed.IsReadable && fromDocument.Count == 0;
-        var isReady = fromDataset is not null && mismatches.Count == 0 && !unrecognizedDocument;
-        var report = new ComparisonReport(BuildNote(parsed, fromDocument.Count, fromDataset is not null), mismatches);
+        var isReady = manualEntered && fromDataset is not null && mismatches.Count == 0
+                      && !issues.Any(i => i.IsError) && !unrecognizedDocument;
+        var note = BuildNote(parsed, fromDocument.Count, fromDataset is not null, manualEntered);
+        var report = new ComparisonReport(note, mismatches, issues);
 
         document.StartReview();
         document.RecordComparisonResult(
             JsonSerializer.Serialize(fromDocument, Json), isReady, JsonSerializer.Serialize(report, Json));
     }
 
-    private static string BuildNote(ParsedDocument parsed, int fieldsFound, bool datasetFound)
+    private static string BuildNote(ParsedDocument parsed, int fieldsFound, bool datasetFound, bool manualEntered)
     {
         var notes = new List<string>();
+
+        if (!manualEntered)
+            notes.Add("Elle girilen bilgiler bekleniyor.");
 
         if (!datasetFound)
             notes.Add("Test veri setinde e-posta adresinizle eşleşen kayıt bulunamadı.");
