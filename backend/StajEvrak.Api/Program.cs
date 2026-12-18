@@ -31,6 +31,7 @@ builder.Services.AddScoped<StudentDatasetMatcher>();
 builder.Services.AddDatasetModule();
 builder.Services.AddDocumentUploadModule();
 builder.Services.AddValidationModule();
+builder.Services.AddOcrModule(builder.Configuration);
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.Configure<JwtOptions>(jwtSection);

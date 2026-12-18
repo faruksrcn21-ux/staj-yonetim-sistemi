@@ -2,9 +2,10 @@ using StajEvrak.Api.Parsing;
 
 namespace StajEvrak.Api.Comparison;
 
-// Ek-16'da öğrenci bilgileri dört sütunlu tablodadır (etiket | değer | etiket | değer);
-// her değer solundaki en yakın etikete aittir. Staj yeri bölümünde de "Telefon No" gibi
-// etiketler olduğu için sadece öğrenci bölümüne bakılır.
+// Ek-16'da bilgiler dört sütunlu tablolardadır (etiket | değer | etiket | değer);
+// her değer solundaki en yakın etikete aittir. "Telefon No" gibi etiketler hem staj yeri hem
+// işveren bölümünde olduğu için her bölüm kendi etiketleriyle ayrı okunur:
+// ÖĞRENCİNİN → STAJ YAPILAN YERİN → İŞVEREN VEYA YETKİLİNİN → ÖĞRENCİNİN ONAYI
 public class Ek16FieldExtractor
 {
     // Bu kadar yakın X değerleri aynı sütun sayılır.
@@ -13,14 +14,21 @@ public class Ek16FieldExtractor
     // Değer, etiketinden en fazla bu kadar yukarıda olabilir (aynı satırdaki küçük kaymalar).
     private const double RowTolerance = 3;
 
+    // Fields boşsa etiketin değeri alınmaz (ör. "İmza / Kaşe": kaşenin içindeki yazı bir alana karışmasın).
     private sealed record Label(string Variant, Ek16Field[] Fields);
 
+    private static readonly List<Label> StudentLabels = BuildLabels(Ek16Fields.All, Ek16Fields.Combined);
+    private static readonly List<Label> WorkplaceLabels = BuildLabels(Ek16Fields.Workplace, []);
+    private static readonly List<Label> EmployerLabels = BuildLabels(Ek16Fields.Employer, [], "imza kaşe", "imza");
+
     // Uzun yazılış önce denenir; böylece "t.c. kimlik no / uyruğu", "t.c. kimlik no" sanılmaz.
-    private static readonly List<Label> Labels = Ek16Fields.All
-        .SelectMany(f => f.LabelVariants.Select(v => new Label(v, new[] { f })))
-        .Concat(Ek16Fields.Combined.Select(c => new Label(Ek16Field.Simplify(c.Label), c.Fields)))
-        .OrderByDescending(l => l.Variant.Length)
-        .ToList();
+    private static List<Label> BuildLabels(IReadOnlyList<Ek16Field> fields,
+        IReadOnlyList<(string Label, Ek16Field[] Fields)> combined, params string[] ignored) =>
+        fields.SelectMany(f => f.LabelVariants.Select(v => new Label(v, new[] { f })))
+            .Concat(combined.Select(c => new Label(Ek16Field.Simplify(c.Label), c.Fields)))
+            .Concat(ignored.Select(v => new Label(Ek16Field.Simplify(v), [])))
+            .OrderByDescending(l => l.Variant.Length)
+            .ToList();
 
     public Dictionary<string, string> Extract(ParsedDocument parsed)
     {
@@ -28,7 +36,34 @@ public class Ek16FieldExtractor
         if (!parsed.IsReadable)
             return found;
 
-        var section = StudentSection(parsed.Cells).OrderBy(c => c.Y).ThenBy(c => c.X).ToList();
+        var cells = parsed.Cells;
+        var student = HeadingY(cells, double.MinValue, t => t == "ogrencinin") ?? double.MinValue;
+        var workplace = HeadingY(cells, student, t => t.StartsWith("staj yapilan yerin"));
+        var employer = HeadingY(cells, workplace ?? student, t => t.StartsWith("isveren veya yetkilinin"));
+        var approval = HeadingY(cells, employer ?? workplace ?? student, t => t.StartsWith("ogrencinin onayi"));
+
+        ExtractSection(Between(cells, student, workplace ?? employer ?? approval), StudentLabels, found);
+        if (workplace is not null)
+            ExtractSection(Between(cells, workplace.Value, employer ?? approval), WorkplaceLabels, found);
+        if (employer is not null)
+            ExtractSection(Between(cells, employer.Value, approval), EmployerLabels, found);
+
+        return found;
+    }
+
+    // Bölüm başlığının Y değeri; "after"dan sonraki ilk eşleşme.
+    private static double? HeadingY(IReadOnlyList<TextCell> cells, double after, Func<string, bool> matches) =>
+        cells.Where(c => c.Y > after && matches(Ek16Field.Simplify(c.Text)))
+            .Select(c => (double?)c.Y)
+            .DefaultIfEmpty(null)
+            .Min();
+
+    private static List<TextCell> Between(IReadOnlyList<TextCell> cells, double start, double? end) =>
+        cells.Where(c => c.Y >= start && c.Y < (end ?? double.MaxValue))
+            .OrderBy(c => c.Y).ThenBy(c => c.X).ToList();
+
+    private static void ExtractSection(List<TextCell> section, List<Label> labelSet, Dictionary<string, string> found)
+    {
         var labels = new List<(TextCell Cell, Label Label, int End)>();
         var values = new List<TextCell>();
         var labelParts = new HashSet<TextCell>();
@@ -38,7 +73,7 @@ public class Ek16FieldExtractor
             if (labelParts.Contains(cell))
                 continue;
 
-            var match = MatchWrappedLabel(cell, section, labelParts) ?? MatchLabelAt(cell.Text);
+            var match = MatchWrappedLabel(cell, section, labelParts, labelSet) ?? MatchLabelAt(cell.Text, labelSet);
             if (match is null)
                 values.Add(cell);
             else
@@ -64,6 +99,9 @@ public class Ek16FieldExtractor
                 ? string.Join(" ", cellsOfLabel.OrderBy(c => c.Y).ThenBy(c => c.X).Select(c => c.Text))
                 : Rest(cell.Text, end);
 
+            if (label.Fields.Length == 0)
+                continue;
+
             if (label.Fields.Length == 1)
             {
                 Add(found, label.Fields[0], raw);
@@ -75,15 +113,14 @@ public class Ek16FieldExtractor
             for (var i = 0; i < label.Fields.Length && i < parts.Length; i++)
                 Add(found, label.Fields[i], parts[i]);
         }
-
-        return found;
     }
 
     // Dar sütunda alt satırlara bölünmüş etiketi birleştirir ("SAĞLIK YARDIM" / "STATÜSÜ (*)").
-    private static (Label Label, int End)? MatchWrappedLabel(TextCell first, List<TextCell> cells, HashSet<TextCell> labelParts)
+    private static (Label Label, int End)? MatchWrappedLabel(TextCell first, List<TextCell> cells,
+        HashSet<TextCell> labelParts, List<Label> labelSet)
     {
         const double maxLineGap = 14;
-        var single = MatchLabelAt(first.Text);
+        var single = MatchLabelAt(first.Text, labelSet);
         var singleLength = single?.Label.Variant.Length ?? 0;
 
         var text = first.Text;
@@ -103,7 +140,7 @@ public class Ek16FieldExtractor
             lastY = next.Y;
             text += " " + next.Text;
 
-            var match = MatchLabelAt(text);
+            var match = MatchLabelAt(text, labelSet);
             if (match is not null && match.Value.Label.Variant.Length > singleLength
                 && Ek16Field.Simplify(Rest(text, match.Value.End)).Length == 0)
             {
@@ -118,17 +155,6 @@ public class Ek16FieldExtractor
         foreach (var part in parts.Take(bestParts))
             labelParts.Add(part);
         return best;
-    }
-
-    private static List<TextCell> StudentSection(IReadOnlyList<TextCell> cells)
-    {
-        var start = cells.FirstOrDefault(c => Ek16Field.Simplify(c.Text) == "ogrencinin")?.Y ?? double.MinValue;
-        var end = cells
-            .Where(c => c.Y > start && Ek16Field.Simplify(c.Text).StartsWith("staj yapilan yerin"))
-            .Select(c => c.Y)
-            .DefaultIfEmpty(double.MaxValue)
-            .Min();
-        return cells.Where(c => c.Y >= start && c.Y < end).ToList();
     }
 
     // Değerin solundaki en yakın etiket sütunu; o sütunda değerin hizasındaki veya üstündeki son etiket.
@@ -154,9 +180,9 @@ public class Ek16FieldExtractor
             found[field.Key] = value;
     }
 
-    private static (Label Label, int End)? MatchLabelAt(string text)
+    private static (Label Label, int End)? MatchLabelAt(string text, List<Label> labelSet)
     {
-        foreach (var label in Labels)
+        foreach (var label in labelSet)
         {
             var end = PrefixEnd(text, label.Variant);
             if (end >= 0)

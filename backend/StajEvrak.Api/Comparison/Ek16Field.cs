@@ -84,10 +84,32 @@ public class DateField : Ek16Field
 
     public DateField(string key, string label, params string[] labelVariants) : base(key, label, labelVariants) { }
 
+    // Kurallar da belgedeki ve elle girilen tarihleri bununla okur.
+    public static bool TryParse(string? value, out DateOnly date) =>
+        DateOnly.TryParseExact(value?.Trim(), Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+
     protected override string Normalize(string value) =>
-        DateOnly.TryParseExact(value.Trim(), Formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-            ? date.ToString("yyyy-MM-dd")
-            : value.Trim();
+        TryParse(value, out var date) ? date.ToString("yyyy-MM-dd") : value.Trim();
+}
+
+// Ek-16'daki E/H soruları (yurt dışı, hafta sonu, ücret). "Evet"/"Hayır" da kabul edilir; değer "E" ya da "H" olur.
+public class YesNoField : Ek16Field
+{
+    private static readonly Regex Answer = new(@"(?<![\p{L}])(evet|hayır|hayir|e|h)(?![\p{L}])", RegexOptions.IgnoreCase);
+
+    public YesNoField(string key, string label, params string[] labelVariants) : base(key, label, labelVariants) { }
+
+    protected override string Normalize(string value) => Clean(value);
+
+    public override string Clean(string raw)
+    {
+        // Etiketteki "(E/H)" ya da "(E İse ...)" açıklaması cevap sayılmaz.
+        var text = Regex.Replace(raw, @"\([^)]*\)", " ");
+        var match = Answer.Match(text);
+        if (!match.Success)
+            return string.Empty;
+        return char.ToUpper(match.Groups[1].Value[0], new CultureInfo("tr-TR")) == 'E' ? "E" : "H";
+    }
 }
 
 public class EmailField : Ek16Field
