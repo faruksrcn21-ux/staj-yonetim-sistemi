@@ -88,7 +88,10 @@ def apply_checkboxes(page: Page, boxes: list[TextBox]) -> dict:
         if match and len(_simple(box.text)) <= 3:
             options.append((int(match.group(1)), box, _fill_ratio(page, box)))
 
-    if options:
+    by_rows = _health_by_rows(page, boxes, options) if options else None
+    if by_rows is not None:
+        result["saglikYardimi"] = by_rows or None   # "" = altı kutu bulundu, hiçbiri işaretli değil
+    elif options:
         best = max(options, key=lambda o: o[2])
         chosen = best[0] if best[2] >= 0.12 else None
         for number, box, _ in options:
@@ -98,6 +101,66 @@ def apply_checkboxes(page: Page, boxes: list[TextBox]) -> dict:
     for key, label in _YES_NO.items():
         result[key] = _yes_no_answer(boxes, label)
     return result
+
+
+HEALTH_OPTIONS = 6
+MARK_RATIO = 1.5   # işaretli satırın mürekkebi, satırların ortancasının en az bu katı olmalı
+
+
+def _health_by_rows(page: Page, boxes: list[TextBox], options) -> str | None:
+    """Sağlık kutularını OCR'ın okuduğu rakama değil, sütundaki sırasına göre numaralar.
+
+    El yazısıyla atılan çarpı çoğu zaman "2-" yazısını bozar; OCR o satırı hiç okumayabilir ya da
+    başka rakam okuyabilir. Kareler hep yukarıdan aşağı 1..6 dizildiği için kare sütunundaki
+    mürekkep satırları sayılır; en yoğun satır işaretli kutudur. Altı satır bulunamazsa None,
+    bulunup hiçbiri işaretli değilse "" döner.
+    """
+    heights = [b.bottom - b.top for _, b, _ in options]
+    row_height = float(np.median(heights))
+    left = int(np.median([b.left + (b.right - b.left) * 0.45 for _, b, _ in options]))
+    right = int(np.median([b.right for _, b, _ in options])) + 2
+    probe = options[0][1]
+    cell = page.cell_around(int((probe.left + probe.right) / 2), int((probe.top + probe.bottom) / 2))
+    if cell is None or right - left < 4:
+        return None
+    top, bottom = cell[1], cell[3]
+    strip = page.ink[top:bottom, left:right] > 0
+    has_ink = strip.sum(axis=1) > 1
+
+    bands, start = [], None
+    for i, ink in enumerate(list(has_ink) + [False]):
+        if ink and start is None:
+            start = i
+        elif not ink and start is not None:
+            if i - start >= row_height * 0.3:
+                bands.append((start, i))
+            start = None
+    if len(bands) != HEALTH_OPTIONS:
+        return None
+
+    # Satırın orta yarısı: karenin üst/alt kenar çizgisi dışarıda kalır, kenarlar her satırda aynıdır.
+    def inner(a, b):
+        part = strip[a + (b - a) // 4: a + (b - a) * 3 // 4]
+        return part.sum() / max(1, part.size)
+
+    density = [inner(a, b) for a, b in bands]
+    best = int(np.argmax(density))
+    others = sorted(density[:best] + density[best + 1:])
+    chosen = best + 1 if density[best] >= MARK_RATIO * others[len(others) // 2] else None
+
+    # Kutu metinleri satır sırasına göre yeniden yazılır; okunamayan işaretli satır için kutu eklenir.
+    covered = set()
+    for _, box, _ in options:
+        cy = (box.top + box.bottom) / 2 - top
+        row = next((i for i, (a, b) in enumerate(bands) if a - 3 <= cy <= b + 3), None)
+        if row is None:
+            continue
+        covered.add(row + 1)
+        box.text = f"{row + 1}-{'☒' if row + 1 == chosen else '☐'}"
+    if chosen and chosen not in covered:
+        a, b = bands[chosen - 1]
+        boxes.append(TextBox(f"{chosen}-☒", probe.left, top + a, probe.right, top + b, 0.5))
+    return str(chosen) if chosen else ""
 
 
 def _fill_ratio(page: Page, box: TextBox) -> float:
@@ -258,6 +321,10 @@ def _approval(page: Page, boxes: list[TextBox], heading: str):
 
 def _is_template(text: str) -> bool:
     """Yazı onay kutusunun basılı metninden mi (OCR hatalarına rağmen)?"""
+    # "Tarih:", "İmza:", "Adı:" gibi tek kelimelik basılı etiketler; OCR kelimeyi bozsa da
+    # ("İmza:" -> "Inva:") sondaki iki nokta kalır. Elle yazılan değerde bu biçim olmaz.
+    if re.fullmatch(r"\W*\w{2,8}\s*:\s*", text):
+        return True
     words = _simple(text).split()
     if not words:
         return True
