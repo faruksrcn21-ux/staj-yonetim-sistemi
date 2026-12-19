@@ -19,32 +19,60 @@
   </header>
 
   <main class="container">
+    <section class="panel" aria-labelledby="gf-title">
+      <h2 id="gf-title">Google Form bağlantısı</h2>
+      <p class="muted">Belgen Tamamlandı olunca bilgilerin bu forma otomatik gönderilir.</p>
+      <div class="gf-row">
+        <input id="gf-url" type="url" placeholder="https://docs.google.com/forms/..." aria-label="Google Form adresi">
+        <button type="button" class="btn btn-solid" id="gf-save">Kaydet</button>
+      </div>
+    </section>
+
     <section class="panel" aria-labelledby="list-title">
       <div class="panel-head">
         <h2 id="list-title">Evraklarım</h2>
         <button type="button" class="btn btn-solid" id="upload-btn">Evrak Yükle</button>
       </div>
       <ul id="doc-list" class="app-list"></ul>
-      <p id="empty" class="empty" hidden>Henüz evrak yüklemedin. "Evrak Yükle" ile Ek-16 belgeni ekle.</p>
+      <p id="empty" class="empty" hidden>Henüz evrak yüklemedin. "Evrak Yükle" ile Ek-16 belgeni ekle, sonra "Bilgilerimi gir" ile bilgilerini tamamla.</p>
     </section>
   </main>
 
-  <dialog id="upload-dialog" aria-labelledby="dlg-title">
-    <form id="doc-form" class="dlg-body" novalidate>
-      <h2 id="dlg-title">Evrak yükle</h2>
-      <p class="muted">Ek-16 belgesindeki bilgileri elle gir. Sistem bunları belgeden okunan bilgilerle karşılaştırır.</p>
-      <div id="fields" class="grid2"></div>
+  <dialog id="upload-dialog" aria-labelledby="up-title">
+    <form id="upload-form" class="dlg-body" novalidate>
+      <h2 id="up-title">Evrak yükle</h2>
       <div class="field">
         <label for="file">Ek-16 belgesi</label>
         <input id="file" type="file" accept=".doc,.docx,.pdf,.jpeg,.jpg,.png">
-        <p class="hint">Kabul edilen formatlar: .doc, .docx, .pdf, .jpeg, .png</p>
+        <p class="hint">Kabul edilen formatlar: .doc, .docx, .pdf, .jpeg, .png. Bilgilerini belgeyi yükledikten sonra da girebilirsin.</p>
       </div>
-      <p id="form-message" class="message" role="alert" hidden></p>
+      <p id="up-message" class="message" role="alert" hidden></p>
       <div class="dlg-actions">
-        <button type="button" class="btn" id="cancel-btn">Vazgeç</button>
-        <button type="submit" class="btn btn-solid" id="submit-btn">Yükle</button>
+        <button type="button" class="btn" id="up-cancel">Vazgeç</button>
+        <button type="submit" class="btn btn-solid" id="up-submit">Yükle</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="manual-dialog" class="wide" aria-labelledby="man-title">
+    <form id="manual-form" class="dlg-body" novalidate>
+      <h2 id="man-title">Bilgilerimi gir / düzenle</h2>
+      <p class="muted">Ek-16 belgesindeki bilgileri aynen gir. Sistem bunları belgeyle ve veri setiyle karşılaştırır.</p>
+      <div id="manual-fields"></div>
+      <p id="man-message" class="message" role="alert" hidden></p>
+      <div class="dlg-actions sticky">
+        <button type="button" class="btn" id="man-cancel">Vazgeç</button>
+        <button type="submit" class="btn btn-solid" id="man-submit">Kaydet ve kontrol et</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="gf-popup" aria-labelledby="gfp-title">
+    <div class="dlg-body">
+      <h2 id="gfp-title">Google Form adresi geçersiz</h2>
+      <p id="gf-popup-text"></p>
+      <div class="dlg-actions"><button type="button" class="btn btn-solid" id="gf-popup-close">Tamam</button></div>
+    </div>
   </dialog>
 
   <script src="app.js"></script>

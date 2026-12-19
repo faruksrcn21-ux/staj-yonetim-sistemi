@@ -26,16 +26,29 @@
         <button type="button" class="tab" data-tab="data">Test veri seti</button>
       </div>
 
+      <div id="filters" class="filters">
+        <input id="f-search" type="search" placeholder="Ad veya öğrenci no ara" aria-label="Ara">
+        <select id="f-status" aria-label="Durum"><option value="">Tüm durumlar</option></select>
+        <select id="f-dept" aria-label="Bölüm"><option value="">Tüm bölümler</option></select>
+        <select id="f-year" aria-label="Öğretim yılı"><option value="">Tüm öğretim yılları</option></select>
+        <select id="f-ready" aria-label="Teslime hazır">
+          <option value="">Teslime hazır: hepsi</option><option value="yes">Hazır</option><option value="no">Hazır değil</option>
+        </select>
+        <button type="button" class="btn" id="csv-btn">Listeyi CSV indir</button>
+        <button type="button" class="btn btn-solid" id="ek17-btn">Seçilenlerden Ek-17 oluştur</button>
+      </div>
+
       <section id="tab-open" class="tab-section">
         <div class="table-wrap"><table>
-          <thead><tr><th>Öğrenci</th><th>Numara</th><th>Dosya</th><th>Yüklenme</th><th>Durum</th><th>Teslime hazır</th><th></th></tr></thead>
+          <thead><tr><th>Öğrenci</th><th>Numara</th><th>Bölüm</th><th>Dosya</th><th>Yüklenme</th><th>Durum</th><th>Hazır</th><th>Google Form</th><th></th></tr></thead>
           <tbody id="rows-open"></tbody>
         </table></div>
       </section>
 
       <section id="tab-done" class="tab-section" hidden>
+        <p class="hint">Ek-17 için aynı bölümden ve aynı öğretim yılından belgeleri işaretle.</p>
         <div class="table-wrap"><table>
-          <thead><tr><th>Öğrenci</th><th>Numara</th><th>Dosya</th><th>Yüklenme</th><th>Durum</th><th>Teslime hazır</th><th></th></tr></thead>
+          <thead><tr><th></th><th>Öğrenci</th><th>Numara</th><th>Bölüm</th><th>Dosya</th><th>Yüklenme</th><th>Durum</th><th>Hazır</th><th>Google Form</th><th></th></tr></thead>
           <tbody id="rows-done"></tbody>
         </table></div>
       </section>
@@ -55,11 +68,13 @@
     </div>
   </main>
 
-  <dialog id="review-dialog" aria-labelledby="dlg-title">
+  <dialog id="review-dialog" class="wide" aria-labelledby="dlg-title">
     <div class="dlg-body">
       <h2 id="dlg-title">Belge incelemesi</h2>
       <dl id="dlg-info"></dl>
+      <h3 class="sec-title">Karşılaştırma ve kural raporu</h3>
       <div id="dlg-cmp"></div>
+      <p id="dlg-gf" class="note" hidden></p>
       <div class="field" style="margin-top:1rem">
         <label for="status-select">Belge durumu</label>
         <select id="status-select"></select>
@@ -68,6 +83,7 @@
       <div class="dlg-actions">
         <button type="button" class="btn" id="dlg-close">Kapat</button>
         <button type="button" class="btn" id="dlg-file">Dosyayı aç</button>
+        <button type="button" class="btn" id="dlg-gfsend" hidden>Google Form'a tekrar gönder</button>
         <button type="button" class="btn btn-reject" id="dlg-delete">Sil</button>
         <button type="button" class="btn btn-solid" id="dlg-save">Durumu güncelle</button>
       </div>
