@@ -45,8 +45,15 @@
     }).join("");
   }
 
+  // Belge arka planda analiz edilir; "Yüklendi" durumunda belge varken liste 3 saniyede bir yenilenir.
+  let refreshTimer = null;
   async function load() {
-    try { render(await api.getMyDocuments()); } catch (err) { toast(err.message, "error"); }
+    clearTimeout(refreshTimer);
+    try {
+      const docs = await api.getMyDocuments();
+      render(docs);
+      if (docs.some(d => d.status === "uploaded")) refreshTimer = setTimeout(load, 3000);
+    } catch (err) { toast(err.message, "error"); }
   }
 
   $("upload-btn").addEventListener("click", () => openForm(null));
@@ -85,8 +92,8 @@
     try {
       const doc = await api.uploadDocument({ data, file, replaceId });
       dlg.close();
-      // Karşılaştırma henüz yapılmadıysa sadece yüklendi denir.
-      let text = !doc.comparison ? "Evrak yüklendi."
+      // Belge arka planda analiz edilir; sonuç birkaç saniye içinde listede görünür.
+      let text = !doc.comparison ? "Evrak yüklendi, inceleniyor..."
         : doc.comparison.ready ? "Evrak yüklendi, teslime hazır." : "Evrak yüklendi, uyuşmayan alanlar var.";
       // Belge okunamadıysa sebebi gösterilir.
       if (doc.parse && !doc.parse.isReadable && doc.parse.reason) text += " Not: " + doc.parse.reason;

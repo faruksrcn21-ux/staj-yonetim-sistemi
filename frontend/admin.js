@@ -33,8 +33,15 @@
     fill("rows-done", docs.filter(d => d.status === "completed"));
   }
 
+  // Belgeler arka planda analiz edilir; "Yüklendi" durumunda belge varken liste 3 saniyede bir yenilenir.
+  let refreshTimer = null;
   async function loadDocs() {
-    try { docs = await api.getAllDocuments(); renderDocs(); } catch (err) { toast(err.message, "error"); }
+    clearTimeout(refreshTimer);
+    try {
+      docs = await api.getAllDocuments();
+      renderDocs();
+      if (docs.some(d => d.status === "uploaded")) refreshTimer = setTimeout(loadDocs, 3000);
+    } catch (err) { toast(err.message, "error"); }
   }
 
   ["rows-open", "rows-done"].forEach(id => $(id).addEventListener("click", (e) => {

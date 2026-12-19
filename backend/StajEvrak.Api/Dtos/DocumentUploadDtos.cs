@@ -16,4 +16,5 @@ public record ParseSummary(bool IsReadable, string? Reason, int LineCount, int T
         new(parsed.IsReadable, parsed.UnreadableReason, parsed.Lines.Count, parsed.TableRows.Count);
 }
 
-public record UploadDocumentResponse(DocumentResponse Document, ParseSummary Parse);
+// Parse: yükleme anında boştur; belge arka planda analiz edilir, sonuç belge listesinde görünür.
+public record UploadDocumentResponse(DocumentResponse Document, ParseSummary? Parse);
