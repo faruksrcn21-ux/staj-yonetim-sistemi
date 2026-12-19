@@ -33,7 +33,7 @@ public class DocumentUploadController : ControllerBase
         if (result.InvalidFileMessage is not null)
             return BadRequest(new ErrorResponse(result.InvalidFileMessage));
 
-        var response = new UploadDocumentResponse(DocumentResponse.From(result.Document!), result.Parse!);
+        var response = new UploadDocumentResponse(DocumentResponse.From(result.Document!), result.Parse);
         return Created($"/api/documents/{result.Document!.Id}", response);
     }
 
@@ -56,6 +56,6 @@ public class DocumentUploadController : ControllerBase
         if (result.InvalidFileMessage is not null)
             return BadRequest(new ErrorResponse(result.InvalidFileMessage));
 
-        return Ok(new UploadDocumentResponse(DocumentResponse.From(result.Document!), result.Parse!));
+        return Ok(new UploadDocumentResponse(DocumentResponse.From(result.Document!), result.Parse));
     }
 }

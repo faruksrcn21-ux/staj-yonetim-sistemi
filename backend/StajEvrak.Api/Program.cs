@@ -32,6 +32,7 @@ builder.Services.AddDatasetModule();
 builder.Services.AddDocumentUploadModule();
 builder.Services.AddValidationModule();
 builder.Services.AddOcrModule(builder.Configuration);
+builder.Services.AddDocumentAnalysisModule();
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.Configure<JwtOptions>(jwtSection);
