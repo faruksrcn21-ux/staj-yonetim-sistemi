@@ -23,6 +23,7 @@ public static class DocumentModuleExtensions
         services.AddSingleton<IDocumentFileStore, LocalDocumentFileStore>();
         services.AddScoped<IDocumentRepository, DocumentRepository>();
         services.AddScoped<DocumentUploadService>();
+        services.AddScoped<ManualDataService>();
         return services;
     }
 }
