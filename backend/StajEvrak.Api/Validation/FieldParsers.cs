@@ -45,10 +45,16 @@ public static class FieldParsers
         if (string.IsNullOrWhiteSpace(value)) return null;
         var digits = new string(value.Where(c => c is >= '0' and <= '9').ToArray());
 
+        // "+90 262 000 33" eksik numaradır: baştaki 90 ülke kodudur, alan koduna katılmaz.
+        if (value.TrimStart().StartsWith('+'))
+            return digits.Length == 12 && digits.StartsWith("90") ? Format(digits[2..]) : null;
+
         if (digits.Length == 12 && digits.StartsWith("90")) digits = digits[2..];
         else if (digits.Length == 11 && digits.StartsWith("0")) digits = digits[1..];
 
-        if (digits.Length != 10) return null;
-        return $"+90 {digits[..3]} {digits[3..6]} {digits[6..8]} {digits[8..]}";
+        return digits.Length == 10 ? Format(digits) : null;
     }
+
+    private static string Format(string tenDigits) =>
+        $"+90 {tenDigits[..3]} {tenDigits[3..6]} {tenDigits[6..8]} {tenDigits[8..]}";
 }

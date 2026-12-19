@@ -89,10 +89,12 @@ ornek-veriler/           Demo için test veri seti ve örnek belgeler
 |---|---|
 | `test_veri_seti.csv`, `test_veri_seti.xlsx` | 12 sütunlu test veri seti, 8 öğrenci (biri yabancı uyruklu) |
 | `test_veri_seti_hatali_satirlar.csv` | 3 hatalı, 1 doğru satır; içe aktarmadaki satır uyarılarını gösterir |
-| `ornek_ek16_ali_veli_uyumlu.docx` / `.pdf` | Veri setiyle uyumlu örnek belge |
-| `ornek_ek16_ali_veli_uyusmazlik.docx` | Kasıtlı uyuşmazlık içeren örnek belge |
+| `ornek_ek16_ali_veli_uyumlu.docx` / `.pdf` | Veri setiyle uyumlu, kurallardan geçen belge (kaşe ve imzalı) |
+| `ornek_ek16_ali_veli_uyusmazlik.docx` | Veri setiyle uyuşmayan belge (öğrenci no, telefon, sağlık statüsü) |
+| `ornek_ek16_ali_veli_kural_hatali.docx` | Kurallara takılan belge (yarıyıl yok, 30 gün kuralı, gün sayısı, eksik telefon, boş adres, mühendis sayısı, dolu onay) |
+| `ornek_ek16_elyazisi_uyumlu.jpg`, `ornek_ek16_elyazisi_hatali.jpg` | Elle doldurulmuş formun telefonla çekilmiş hali (OCR testi; el yazısı ve fotoğraf simülasyondur) |
 
-Örnek belgeler gerçek Ek-16 şablonu değildir; aynı etiketleri içeren sadeleştirilmiş formlardır. Bilgiler uydurmadır.
+Belgeler resmi Ek-16 şablonu (`sablonlar/ek16_staj_formu.docx`) doldurularak hazırlandı. Staj tarihleri 2026-2027 öğretim yılı içindedir; 30 gün kuralı yükleme gününe göre işlediği için uyumlu belge 1 Haziran 2027'ye kadar yüklenmelidir. Bilgiler uydurmadır.
 
 ## Teknolojiler
 

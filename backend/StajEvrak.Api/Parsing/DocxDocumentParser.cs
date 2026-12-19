@@ -30,8 +30,9 @@ public class DocxDocumentParser : DocumentParserBase
             switch (element)
             {
                 case Paragraph paragraph:
-                    lines.Add(paragraph.InnerText);
-                    cells.Add(new TextCell(paragraph.InnerText, 0, rowIndex++ * RowStep));
+                    var line = ParagraphText(paragraph);
+                    lines.Add(line);
+                    cells.Add(new TextCell(line, 0, rowIndex++ * RowStep));
                     break;
 
                 case Table table:
@@ -61,6 +62,11 @@ public class DocxDocumentParser : DocumentParserBase
 
     private static string CellText(TableCell cell) =>
         string.Join("\n", cell.Elements<Paragraph>()
-            .Select(p => p.InnerText.Trim())
+            .Select(p => ParagraphText(p).Trim())
             .Where(t => t.Length > 0));
+
+    // Yalnızca yazı düğümleri (w:t) okunur. InnerText, hücreye eklenmiş kaşe/imza resminin
+    // konum sayılarını da (wp:posOffset) metne katar: "Kemal Yetkili -149860-74930".
+    private static string ParagraphText(Paragraph paragraph) =>
+        string.Concat(paragraph.Descendants<Text>().Select(t => t.Text));
 }

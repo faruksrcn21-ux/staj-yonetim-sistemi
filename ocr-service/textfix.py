@@ -54,9 +54,11 @@ def fix_label(text: str) -> str:
 
 
 _DIGIT_LOOKALIKES = str.maketrans({"I": "1", "l": "1", "|": "1", "O": "0", "o": "0"})
-_PHONE_LIKE = re.compile(r"^\+?[\d\s/|Il()-]+$")
-_PHONE_LOOKALIKES = str.maketrans({"/": "1", "|": "1", "I": "1", "l": "1"})
+_PHONE_LIKE = re.compile(r"^\+?[\d\s/|IloO()-]+$")
+_PHONE_LOOKALIKES = str.maketrans({"/": "1", "|": "1", "I": "1", "l": "1", "o": "0", "O": "0"})
 _PHONE_PLUS = re.compile(r"(?<![\d+])4\s?(90[\s\d]{10,14})")
+_PLUS_BETWEEN_DIGITS = re.compile(r"(?<=\d)\+(?=\d)")
+_SHORT_PLUS_NUMBER = re.compile(r"^\+(\d{1,2})$")
 
 
 def fix_value(text: str) -> str:
@@ -66,6 +68,11 @@ def fix_value(text: str) -> str:
         digits = sum(ch.isdigit() for ch in word)
         words.append(word.translate(_DIGIT_LOOKALIKES) if digits and digits >= len(word) / 2 else word)
     text = " ".join(words)
+
+    # El yazısında üstü açık "4" çoğunlukla "+" okunur: "123+5678950" -> "12345678950", "+0" -> "40".
+    # Telefonun başındaki "+" (önünde rakam yok, arkasında uzun numara var) etkilenmez.
+    text = _PLUS_BETWEEN_DIGITS.sub("4", text)
+    text = _SHORT_PLUS_NUMBER.sub(r"4\1", text)
 
     # Telefonun başındaki "+" çoğunlukla "4" okunur: "490 262 000 11 22" -> "+90 262 000 11 22"
     text = _PHONE_PLUS.sub(r"+\1", text)

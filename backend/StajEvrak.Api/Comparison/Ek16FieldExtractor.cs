@@ -14,6 +14,9 @@ public class Ek16FieldExtractor
     // Değer, etiketinden en fazla bu kadar yukarıda olabilir (aynı satırdaki küçük kaymalar).
     private const double RowTolerance = 3;
 
+    // Hiç üst etiketi olmayan değer, sol sütundaki etiketten en fazla bu kadar yukarıda olabilir.
+    private const double ValueAboveLabel = 20;
+
     // Fields boşsa etiketin değeri alınmaz (ör. "İmza / Kaşe": kaşenin içindeki yazı bir alana karışmasın).
     private sealed record Label(string Variant, Ek16Field[] Fields);
 
@@ -58,8 +61,9 @@ public class Ek16FieldExtractor
             .DefaultIfEmpty(null)
             .Min();
 
+    // Başlık satırının kendisi bölüme dahil değildir (başlık bir değer sanılmasın).
     private static List<TextCell> Between(IReadOnlyList<TextCell> cells, double start, double? end) =>
-        cells.Where(c => c.Y >= start && c.Y < (end ?? double.MaxValue))
+        cells.Where(c => c.Y > start && c.Y < (end ?? double.MaxValue))
             .OrderBy(c => c.Y).ThenBy(c => c.X).ToList();
 
     private static void ExtractSection(List<TextCell> section, List<Label> labelSet, Dictionary<string, string> found)
@@ -163,14 +167,22 @@ public class Ek16FieldExtractor
         var left = labels
             .Where(l => l.X < value.X - ColumnTolerance && l.Y <= value.Y + RowTolerance)
             .ToList();
-        if (left.Count == 0)
-            return null;
+        if (left.Count > 0)
+        {
+            var columnX = left.Max(l => l.X);
+            return left
+                .Where(l => Math.Abs(l.X - columnX) <= ColumnTolerance)
+                .OrderByDescending(l => l.Y)
+                .First();
+        }
 
-        var columnX = left.Max(l => l.X);
-        return left
-            .Where(l => Math.Abs(l.X - columnX) <= ColumnTolerance)
-            .OrderByDescending(l => l.Y)
-            .First();
+        // Word'den alınan PDF'te etiket hücrede dikey ortalanır, değer hücrenin üstüne yaslanır:
+        // bölümün ilk satırındaki değer etiketinden biraz yukarıda kalır. En yakın sol etiketi al.
+        return labels
+            .Where(l => l.X < value.X - ColumnTolerance && l.Y - value.Y <= ValueAboveLabel)
+            .OrderByDescending(l => l.X)
+            .ThenBy(l => l.Y)
+            .FirstOrDefault();
     }
 
     private static void Add(Dictionary<string, string> found, Ek16Field field, string raw)
