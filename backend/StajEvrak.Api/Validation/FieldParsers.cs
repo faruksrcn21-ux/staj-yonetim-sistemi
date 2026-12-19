@@ -21,6 +21,13 @@ public static class FieldParsers
                DateOnly.TryParseExact(value.Trim(), DateFormats, CultureInfo.InvariantCulture,
                                       DateTimeStyles.None, out date);
     }
+        // "3" gibi sadece rakamdan oluşan sayıları okur; işaret, boşluk ve harf kabul edilmez.
+        public static bool TryParseCount(string? value, out int count)
+        {
+            count = 0;
+            return !string.IsNullOrWhiteSpace(value) &&
+                   int.TryParse(value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out count);
+        }
 
     public static string FormatDate(DateOnly date) =>
         date.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
