@@ -1,10 +1,8 @@
-   /* Ortak kod: sabitler, sahte veri, API çağrıları, yardımcılar, oturum, giriş sayfası */
+/* Ortak kod: sabitler, API çağrıları, yardımcılar, oturum, giriş sayfası */
 
 /* ---------- 1) CONFIG + sabitler ---------- */
 const CONFIG = {
-  USE_MOCK: false, // true: sahte veri (backend olmadan), false: gerçek backend
-  API_BASE: "http://localhost:5062/api",  // backend: backend/StajEvrak.Api -> "dotnet run"
-  MOCK_DELAY: 300
+  API_BASE: "http://localhost:5062/api"  // backend: backend/StajEvrak.Api -> "dotnet run"
 };
 
 const ROLE_STUDENT = "ROLE_STUDENT";
@@ -20,22 +18,18 @@ const STATUS_LABEL = {
   uploaded: "Yüklendi", reviewing: "İnceleniyor", faulty: "Hatalı / Eksik",
   approved: "Onaylandı", completed: "Tamamlandı"
 };
-
-// Backend statü kodu -> arayüzdeki anahtar
 const STATUS_FROM_API = {
   YUKLENDI: "uploaded", INCELENIYOR: "reviewing", HATALI_EKSIK: "faulty",
   ONAYLANDI: "approved", TAMAMLANDI: "completed"
 };
 
 // Admin'in yapabileceği statü geçişleri (backend kuralıyla aynı).
-const NEXT_STATUSES = {
-  uploaded: ["reviewing"],
-  reviewing: ["completed", "faulty"],
-  faulty: [], approved: [], completed: ["faulty"]
-};
+const NEXT_STATUSES = { uploaded: ["reviewing"], reviewing: ["completed", "faulty"], faulty: [], approved: [], completed: ["faulty"] };
 const ACTION_LABEL = { reviewing: "İncelemeye al", completed: "Onayla (Tamamlandı)", faulty: "Hatalı / Eksik olarak işaretle" };
 
-// Ek-16'daki "Sağlık yardım statüsü" seçenekleri (25 yaş ve üstü öğrenciler 6. seçeneği işaretler)
+const GF_LABEL = { gonderildi: "Gönderildi", hata: "Hata", yok: "Yok" };
+
+// Ek-16'daki "Sağlık yardım statüsü" seçenekleri
 const SAGLIK_SECENEKLERI = [
   "Genel Sağlık sigortası kapsamındayım",
   "Anne-Baba üzerinden sağlık yardımı almaktayım",
@@ -45,62 +39,53 @@ const SAGLIK_SECENEKLERI = [
   "Herhangi bir sosyal güvencem olmadığından sağlık yardımı alamıyorum"
 ];
 
-// [anahtar, etiket, input tipi, örnek]. İlk 12 alan test veri setinin sütunlarıdır.
-// Etiketler Ek-16'daki yazılışlara göredir; öğrenci belgesine yazdığını aynen girer.
-const FIELDS = [
-  ["adSoyad", "Adı soyadı", "text"], ["tcNo", "T.C. kimlik no", "text", "Yabancıysa 99 ile başlar"],
-  ["uyruk", "Uyruğu", "text", "T.C. veya ülke adı"], ["ogrenciNo", "Öğrenci numarası", "text"],
-  ["dogumTarihi", "Doğum tarihi", "date"], ["adres", "İkametgâh adresi", "text", "Mah., sokak, no, daire, ilçe/il"],
-  ["bolum", "Bölümü", "text", "Örn. Yazılım Mühendisliği"], ["teslimYili", "Öğretim yılı", "text", "Örn. 2025-2026"],
-  ["eskiStajGun", "Daha önce yaptığı staj gün sayısı", "number", "Örn. 0"], ["email", "E-posta adresi", "email"],
-  ["telefon", "Telefon no", "tel", "+90 5xx xxx xx xx"], ["saglikYardimi", "Sağlık yardım statüsü", "select"],
-  ["stajBaslangic", "Staj başlangıç tarihi", "date"], ["stajBitis", "Staj bitiş tarihi", "date"]
+// Elle giriş formu (ManualFormData JSON anahtarları, sözleşme 5.1).
+// Alan: [anahtar, etiket, input tipi, ipucu, seçenekler]
+const FORM_SECTIONS = [
+  { title: "Öğrenci bilgileri", fields: [
+    ["adSoyad", "Adı soyadı", "text"], ["tcNo", "T.C. kimlik no", "text", "Yabancıysa 99 ile başlar"],
+    ["uyruk", "Uyruğu", "text", "T.C. veya ülke adı"], ["ogrenciNo", "Öğrenci numarası", "text"],
+    ["dogumTarihi", "Doğum tarihi", "date"], ["adres", "İkametgâh adresi", "text", "Mah., cadde/sokak, bina no, daire no, ilçe/il"],
+    ["bolum", "Bölümü", "text", "Örn. Yazılım Mühendisliği"], ["email", "E-posta adresi", "email"],
+    ["telefon", "Telefon no", "tel", "+90 5xx xxx xx xx"], ["eskiStajGun", "Daha önce yaptığı staj gün sayısı", "number", "Örn. 0"],
+    ["saglikYardimi", "Sağlık yardım statüsü", "select", "", SAGLIK_SECENEKLERI]
+  ]},
+  { title: "Staj dönemi", fields: [
+    ["teslimYili", "Öğretim yılı", "text", "Örn. 2025-2026"], ["yariyil", "Yarıyıl", "select", "", ["Güz", "Bahar", "Yaz"]],
+    ["stajBaslangic", "Staj başlangıç tarihi", "date"], ["stajBitis", "Staj bitiş tarihi", "date"],
+    ["stajGunSayisi", "Belgede yazan staj günü", "number", "Ek-16'da yazan gün sayısı"]
+  ]},
+  { title: "Staj yeri", fields: [
+    ["isyeriAdi", "Staj yerinin adı", "text"], ["hizmetAlani", "Hizmet alanı", "text"],
+    ["isyeriAdres", "Staj yeri adresi", "text"], ["isyeriWeb", "Web adresi", "text"],
+    ["isyeriTelefon", "Staj yeri telefon", "tel", "+90 xxx xxx xx xx"], ["isyeriFaks", "Faks (boş olabilir)", "tel"],
+    ["isyeriEmail", "Staj yeri e-posta", "email"]
+  ]},
+  { title: "Çalışan sayıları", fields: [
+    ["calisanSayisi", "Çalışan sayısı", "number"], ["muhendisSayisi", "Mühendis sayısı", "number"]
+  ]},
+  { title: "Ek-16'daki Evet / Hayır soruları", fields: [
+    ["yurtdisi", "Staj yurt dışında mı?", "select", "", ["E", "H"]],
+    ["haftaSonuCalisiliyor", "Hafta sonu çalışılıyor mu?", "select", "", ["E", "H"]],
+    ["ucretAliyor", "Ücret alıyor mu?", "select", "", ["E", "H"]]
+  ]},
+  { title: "İşveren / yetkili", fields: [
+    ["isverenAdSoyad", "Adı soyadı", "text"], ["isverenUnvan", "Unvanı", "text"],
+    ["isverenEmail", "E-posta", "email"], ["isverenTelefon", "Telefon", "tel", "+90 xxx xxx xx xx"]
+  ]}
 ];
-const DATASET_KEYS = FIELDS.slice(0, 12).map(f => f[0]);
-const fieldLabel = key => (FIELDS.find(f => f[0] === key) || [key, key])[1];
+const ALL_FIELDS = FORM_SECTIONS.flatMap(s => s.fields).concat([["muhendisBolumu", "Mühendislerin mezuniyet bölümü"], ["stajGunleri", "Haftalık staj günleri"]]);
+const fieldLabel = key => (ALL_FIELDS.find(f => f[0] === key) || [key, key])[1];
 
-/* ---------- 2) MockDB (localStorage) ---------- */
-const MOCK_SEED = {
-  users: [
-    { id: 1, role: ROLE_STUDENT, username: "ogrenci", email: "ogrenci@kocaeli.edu.tr", password: "123456" },
-    { id: 2, role: ROLE_ADMIN, username: "admin", email: "admin@kocaeli.edu.tr", password: "123456" }
-  ],
-  dataset: [
-    { adSoyad: "Ayşe Yılmaz", tcNo: "11111111111", uyruk: "T.C.", ogrenciNo: "210201001", dogumTarihi: "2003-04-12", adres: "İzmit / Kocaeli", bolum: "Yazılım Mühendisliği", teslimYili: "2025-2026", eskiStajGun: "0", email: "ogrenci@kocaeli.edu.tr", telefon: "+90 555 000 00 01", saglikYardimi: "Anne-Baba üzerinden sağlık yardımı almaktayım" },
-    { adSoyad: "Can Demir", tcNo: "22222222222", uyruk: "T.C.", ogrenciNo: "210201014", dogumTarihi: "2002-09-30", adres: "Gebze / Kocaeli", bolum: "Bilgisayar Mühendisliği", teslimYili: "2025-2026", eskiStajGun: "20", email: "can@kocaeli.edu.tr", telefon: "+90 555 000 00 02", saglikYardimi: "Genel Sağlık sigortası kapsamındayım" }
-  ],
-  documents: [
-    { id: 101, userId: 9, studentName: "Can Demir", studentNo: "210201014", fileName: "ek16_can.pdf", uploadedAt: "2026-11-10T09:30:00", status: "completed",
-      data: { adSoyad: "Can Demir", tcNo: "22222222222", uyruk: "T.C.", ogrenciNo: "210201014", dogumTarihi: "2002-09-30", adres: "Gebze / Kocaeli", bolum: "Bilgisayar Mühendisliği", teslimYili: "2025-2026", eskiStajGun: "20", email: "can@kocaeli.edu.tr", telefon: "+90 555 000 00 02", saglikYardimi: "Genel Sağlık sigortası kapsamındayım", stajBaslangic: "", stajBitis: "" },
-      comparison: { ready: true, note: "", mismatches: [] } }
-  ],
-  failed: {}, locked: {}
-};
+// Test veri setinin 12 sütunu
+const DATASET_KEYS = ["adSoyad", "tcNo", "uyruk", "ogrenciNo", "dogumTarihi", "adres", "bolum", "teslimYili", "eskiStajGun", "email", "telefon", "saglikYardimi"];
 
-const MockDB = {
-  KEY: "staj_evrak_mock_db_v2",
-  load() {
-    try { const raw = localStorage.getItem(this.KEY); if (raw) return JSON.parse(raw); } catch (e) { /* sıfırla */ }
-    return JSON.parse(JSON.stringify(MOCK_SEED));
-  },
-  save(db) { localStorage.setItem(this.KEY, JSON.stringify(db)); },
-  reset() { localStorage.removeItem(this.KEY); }
-};
+const DAYS = [["PZT", "Pzt"], ["SAL", "Sal"], ["CAR", "Çar"], ["PER", "Per"], ["CUM", "Cum"], ["CMT", "Cmt"], ["PAZ", "Paz"]];
+const GROUP_ORDER = ["Kimlik", "İletişim", "Tarih", "Staj Günü", "İmza/Onay", "Mühendis", "Boş Alan", "Diğer"];
 
-const wait = (ms = CONFIG.MOCK_DELAY) => new Promise(r => setTimeout(r, ms));
-const norm = v => String(v == null ? "" : v).trim().toLocaleLowerCase("tr");
 const extOf = name => (name.split(".").pop() || "").toLowerCase();
 
-// Sadece sahte veri modunda; gerçekte karşılaştırmayı backend yapar.
-function mockCompare(entered, extracted) {
-  if (!extracted) return { ready: false, note: "Test veri setinde bu öğrenciye ait kayıt yok.", mismatches: [] };
-  const mismatches = DATASET_KEYS
-    .filter(k => norm(entered[k]) !== norm(extracted[k]))
-    .map(k => ({ field: k, entered: entered[k], found: extracted[k], source: "veri seti" }));
-  return { ready: mismatches.length === 0, note: "", mismatches };
-}
-
-/* ---------- 3) api: tüm sunucu çağrıları ---------- */
+/* ---------- 2) api: tüm sunucu çağrıları ---------- */
 async function http(path, { method = "GET", body, isForm = false } = {}) {
   const headers = {};
   const token = Session.token();
@@ -110,7 +95,6 @@ async function http(path, { method = "GET", body, isForm = false } = {}) {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // Oturum geçersizse veya rol yetmiyorsa 403 + redirectTo gelir: çıkış yapılıp login'e gidilir.
-    // redirectTo yoksa sadece mesaj gösterilir.
     if (res.status === 403 && data.redirectTo) {
       Session.clear();
       window.location.href = "index.html?reason=forbidden";
@@ -133,30 +117,30 @@ function errorText(data, status) {
   return text;
 }
 
-// Backend'in belge yanıtını arayüzün kullandığı yapıya çevirir.
-// comparisonReport JSON ise uyuşmayan alanlar tablo, düz metinse not olarak gösterilir.
 function parseJson(text) { try { return text ? JSON.parse(text) : null; } catch (e) { return null; } }
+
+// Backend'in belge yanıtını arayüzün kullandığı yapıya çevirir.
 function fromApiDoc(d) {
   const data = parseJson(d.manualFormData) || {};
   const report = parseJson(d.comparisonReport);
+  const hasReport = !!d.comparisonReport;
   return {
-    id: d.id, userId: d.userId,
+    id: d.id, userId: d.userId, username: d.username || "",
     studentName: data.adSoyad || d.username || "", studentNo: data.ogrenciNo || "",
     fileName: d.fileName, uploadedAt: d.uploadedAt,
     status: STATUS_FROM_API[d.status] || d.status,
-    data,
-    // Rapor yoksa sonuç alanı gösterilmez.
-    comparison: !d.comparisonReport && !d.isReadyForSubmission ? null : {
+    data, hasManual: Object.keys(data).length > 0,
+    googleFormStatus: d.googleFormStatus || "", googleFormError: d.googleFormError || "",
+    comparison: !hasReport && !d.isReadyForSubmission ? null : {
       ready: d.isReadyForSubmission,
-      // Rapor olmadan hazırsa bunu admin onayı sağlamıştır.
-      byAdmin: d.isReadyForSubmission && !d.comparisonReport,
+      byAdmin: d.isReadyForSubmission && !hasReport, // rapor yoksa hazır olması admin onayından
       note: report ? (report.note || "") : (d.comparisonReport || ""),
-      mismatches: report && Array.isArray(report.mismatches) ? report.mismatches : []
+      mismatches: report && Array.isArray(report.mismatches) ? report.mismatches : [],
+      issues: report && Array.isArray(report.issues) ? report.issues : []
     }
   };
 }
 
-// Backend'in veri seti kaydı -> arayüzdeki sütun anahtarları (kimlik no maskeli gelir).
 function fromApiDataset(r) {
   return {
     adSoyad: r.fullName, tcNo: r.maskedTcNo, uyruk: r.nationality, ogrenciNo: r.studentNo,
@@ -164,89 +148,42 @@ function fromApiDataset(r) {
     eskiStajGun: r.previousInternshipDays, email: r.email, telefon: r.phone, saglikYardimi: r.healthInsuranceStatus
   };
 }
-const maskTc = v => { const s = String(v || ""); return s.length <= 5 ? "*".repeat(s.length) : s.slice(0, 3) + "*".repeat(s.length - 5) + s.slice(-2); };
 
 const api = {
   // POST /auth/login {identifier, password} -> {token, expiresAt, user:{id, username, email, role, dashboardView}}
-  // Hatalı şifrede 401 + remainingAttempts, hesap kilitliyse 423 + lockedUntil, IP kilidinde 429.
-  async login({ identifier, password }) {
-    if (!CONFIG.USE_MOCK) return http("/auth/login", { method: "POST", body: { identifier, password } });
-    await wait();
-    const db = MockDB.load(), id = identifier.toLowerCase();
-    const user = db.users.find(u => u.username.toLowerCase() === id || u.email === id);
-    if (!user) throw new Error("Kullanıcı adı/e-posta veya şifre hatalı.");
-    if (db.locked[user.id]) throw new Error("Hesabın 5 hatalı denemeden sonra kilitlendi.");
-    if (user.password !== password) {
-      db.failed[user.id] = (db.failed[user.id] || 0) + 1;
-      if (db.failed[user.id] >= 5) db.locked[user.id] = true;
-      MockDB.save(db);
-      const left = 5 - db.failed[user.id];
-      throw new Error(left > 0 ? "Kullanıcı adı/e-posta veya şifre hatalı. Kalan deneme hakkı: " + left + "." : "Hesabın 5 hatalı denemeden sonra kilitlendi.");
-    }
-    db.failed[user.id] = 0; MockDB.save(db);
-    const { password: _pw, ...safe } = user;
-    return { token: "mock-token-" + user.id, expiresAt: null, user: { ...safe, dashboardView: ROLE_HOME[user.role] } };
-  },
-
-  // POST /auth/register {username, email, password} -> 201 {id, username, email, role, dashboardView}
-  // Kayıt sadece öğrenci oluşturur; admin hesabı backend'de seed ile oluşur.
-  async register({ username, email, password }) {
-    if (!CONFIG.USE_MOCK) return http("/auth/register", { method: "POST", body: { username, email, password } });
-    await wait();
-    const db = MockDB.load();
-    if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) throw new Error("Bu kullanıcı adı zaten kullanılıyor.");
-    if (db.users.some(u => u.email === email.toLowerCase())) throw new Error("Bu e-posta zaten kayıtlı.");
-    const user = { id: Date.now(), role: ROLE_STUDENT, username, email: email.toLowerCase(), password };
-    db.users.push(user);
-    MockDB.save(db);
-    const { password: _pw, ...safe } = user;
-    return safe;
-  },
-
+  login({ identifier, password }) { return http("/auth/login", { method: "POST", body: { identifier, password } }); },
+  // POST /auth/register {username, email, password}
+  register({ username, email, password }) { return http("/auth/register", { method: "POST", body: { username, email, password } }); },
   // POST /auth/logout -> token'ı geçersiz kılar
-  async logout() {
-    if (!CONFIG.USE_MOCK) return http("/auth/logout", { method: "POST" });
+  logout() { return http("/auth/logout", { method: "POST" }); },
+
+  // GET /documents (öğrencinin kendi belgeleri)
+  async getMyDocuments() { return (await http("/documents")).map(fromApiDoc); },
+
+  // POST /documents/upload  veya  POST /documents/:id/reupload   (multipart: file, manualFormData isteğe bağlı)
+  async uploadDocument({ file, replaceId }) {
+    const fd = new FormData();
+    fd.append("file", file);
+    const path = replaceId ? "/documents/" + replaceId + "/reupload" : "/documents/upload";
+    const res = await http(path, { method: "POST", body: fd, isForm: true });
+    return { ...fromApiDoc(res.document), parse: res.parse };
   },
 
-  // GET /documents (öğrenci: kendi belgeleri) -> [DocumentResponse]
-  async getMyDocuments() {
-    if (!CONFIG.USE_MOCK) return (await http("/documents")).map(fromApiDoc);
-    await wait();
-    return MockDB.load().documents.filter(d => d.userId === Session.user().id);
+  // PUT /documents/:id/manualdata {manualFormData: "<JSON metin>"} -> DocumentResponse
+  // Kaydeder, karşılaştırmayı ve kuralları yeniden çalıştırır. Öğrenci Tamamlandı belgede 403 alır.
+  async saveManualData(id, data) {
+    return fromApiDoc(await http("/documents/" + id + "/manualdata", { method: "PUT", body: { manualFormData: JSON.stringify(data) } }));
   },
 
-  // Yeni evrak:   POST /documents/upload          (öğrenci)
-  // Düzeltme:     POST /documents/:id/reupload
-  // multipart: file, manualFormData (JSON metin) -> { document: DocumentResponse, parse: {isReadable, reason, ...} }
-  // Belge tekrar "Yüklendi" olur. Format/içerik uymazsa 400 + mesaj.
-  async uploadDocument({ data, file, replaceId }) {
-    if (!CONFIG.USE_MOCK) {
-      const fd = new FormData();
-      fd.append("file", file); fd.append("manualFormData", JSON.stringify(data));
-      const path = replaceId ? "/documents/" + replaceId + "/reupload" : "/documents/upload";
-      const res = await http(path, { method: "POST", body: fd, isForm: true });
-      return { ...fromApiDoc(res.document), parse: res.parse };
-    }
-    await wait();
-    if (!ALLOWED_EXT.includes(extOf(file.name))) throw new Error("Desteklenmeyen dosya formatı.");
-    const db = MockDB.load(), u = Session.user();
-    if (replaceId) {
-      const old = db.documents.find(d => d.id === replaceId && d.userId === u.id);
-      if (old && old.status === "completed") throw new Error("Tamamlandı durumundaki belge değiştirilemez.");
-      db.documents = db.documents.filter(d => d !== old);
-    }
-    // Veri setindeki kayıt e-posta ile bulunur.
-    const extracted = db.dataset.find(r => norm(r.email) === norm(u.email));
-    const comparison = mockCompare(data, extracted);
-    const doc = { id: Date.now(), userId: u.id, studentName: data.adSoyad || u.username, studentNo: data.ogrenciNo || "", fileName: file.name,
-      uploadedAt: new Date().toISOString(), status: comparison.ready ? "reviewing" : "faulty", data, comparison };
-    db.documents.push(doc); MockDB.save(db);
-    return doc;
-  },
+  // POST /staj-gunleri/hesapla {baslangic, bitis, gunler:"PZT,SAL"} -> {gunSayisi, tatiller:[]}
+  hesaplaStajGunu(baslangic, bitis, gunler) { return http("/staj-gunleri/hesapla", { method: "POST", body: { baslangic, bitis, gunler } }); },
 
-  // GET /documents/:id/file -> yüklenen dosyanın kendisi; yeni sekmede açılır
+  // GET /students/me/google-form -> {url};  PUT {url}, geçersizse 400 + {message}
+  getGoogleForm() { return http("/students/me/google-form"); },
+  saveGoogleForm(url) { return http("/students/me/google-form", { method: "PUT", body: { url } }); },
+
+  // GET /documents/:id/file -> yüklenen dosya, yeni sekmede açılır
   async openDocumentFile(id, fileName) {
-    if (CONFIG.USE_MOCK) throw new Error("Sahte veri modunda dosya saklanmaz.");
     const tab = window.open("", "_blank"); // tıklama anında açılır, yoksa tarayıcı engeller
     try {
       const res = await fetch(CONFIG.API_BASE + "/documents/" + id + "/file", { headers: { Authorization: "Bearer " + Session.token() } });
@@ -257,94 +194,52 @@ const api = {
       }
       const url = URL.createObjectURL(await res.blob());
       if (tab) { tab.location.href = url; return; }
-      // Tarayıcı yeni sekmeyi engellediyse dosya indirilir.
-      const a = document.createElement("a");
-      a.href = url; a.download = fileName || "belge";
-      document.body.appendChild(a); a.click(); a.remove();
-    } catch (err) {
-      if (tab) tab.close();
-      throw err;
-    }
+      downloadUrl(url, fileName || "belge");
+    } catch (err) { if (tab) tab.close(); throw err; }
   },
 
-  // DELETE /documents/:id  (öğrenci: Tamamlandı ise 403; admin: her zaman)
-  async deleteDocument(id) {
-    if (!CONFIG.USE_MOCK) return http("/documents/" + id, { method: "DELETE" });
-    await wait();
-    const db = MockDB.load(), u = Session.user();
-    const doc = db.documents.find(d => d.id === id);
-    if (!doc) throw new Error("Belge bulunamadı.");
-    if (u.role !== ROLE_ADMIN && (doc.userId !== u.id || doc.status === "completed")) throw new Error("Bu belgeyi silemezsin.");
-    db.documents = db.documents.filter(d => d.id !== id); MockDB.save(db);
-  },
+  // DELETE /documents/:id (öğrenci: Tamamlandı ise 403; admin: her zaman)
+  deleteDocument(id) { return http("/documents/" + id, { method: "DELETE" }); },
 
-  // GET /admin/documents (admin: tüm belgeler) -> [DocumentResponse]
-  async getAllDocuments() {
-    if (!CONFIG.USE_MOCK) return (await http("/admin/documents")).map(fromApiDoc);
-    await wait();
-    return MockDB.load().documents;
-  },
+  // GET /admin/documents (admin: tüm belgeler)
+  async getAllDocuments() { return (await http("/admin/documents")).map(fromApiDoc); },
 
-  // Admin statü değişikliği (backend'de her geçiş ayrı endpoint):
-  //   reviewing -> POST /admin/documents/:id/review          (Yüklendi -> İnceleniyor)
-  //   completed -> POST /admin/documents/:id/approve         (İnceleniyor -> Onaylandı -> Tamamlandı)
-  //   faulty    -> POST /admin/documents/:id/mark-defective {reason}  (İnceleniyor -> Hatalı/Eksik)
-  // Akışa aykırı geçişte backend 409 döner.
+  // Statü: review / approve / mark-defective {reason}. Akışa aykırı geçişte 409.
   async updateDocumentStatus(id, status, reason) {
     const path = { reviewing: "review", completed: "approve", faulty: "mark-defective" }[status];
     if (!path) throw new Error("Bu durum değişikliği yapılamaz.");
-    if (!CONFIG.USE_MOCK) {
-      const body = status === "faulty" ? { reason } : undefined;
-      return fromApiDoc(await http("/admin/documents/" + id + "/" + path, { method: "POST", body }));
-    }
-    await wait();
-    const db = MockDB.load(), doc = db.documents.find(d => d.id === id);
-    if (!doc) throw new Error("Belge bulunamadı.");
-    if (!NEXT_STATUSES[doc.status].includes(status)) throw new Error("Belge '" + STATUS_LABEL[doc.status] + "' durumundayken bu işlem yapılamaz.");
-    if (status === "faulty") {
-      if (!reason || reason.trim().length < 3) throw new Error("Sebep en az 3 karakter olmalıdır.");
-      doc.comparison = { ready: false, note: reason.trim(), mismatches: [] };
-    }
-    if (status === "completed") doc.comparison = { ...(doc.comparison || { note: "", mismatches: [] }), ready: true }; // onay = teslime hazır
-    doc.status = status; MockDB.save(db);
-    return doc;
+    return fromApiDoc(await http("/admin/documents/" + id + "/" + path, { method: "POST", body: status === "faulty" ? { reason } : undefined }));
   },
 
-  // POST /admin/dataset/import (multipart: file .csv/.xlsx)
-  //   -> { added, updated, errorCount, errors: [{ rowNumber, reason }] }
-  // Kimlik no'ya göre upsert: kayıt varsa güncellenir, yoksa eklenir; hatalı satırlar atlanır.
-  async uploadDataset(file) {
-    if (!CONFIG.USE_MOCK) { const fd = new FormData(); fd.append("file", file); return http("/admin/dataset/import", { method: "POST", body: fd, isForm: true }); }
-    await wait();
-    if (extOf(file.name) !== "csv") throw new Error("Mock modda sadece CSV okunur. Excel'i backend okuyacak.");
-    const lines = (await file.text()).split(/\r?\n/).filter(l => l.trim());
-    if (lines.length < 2) throw new Error("Dosyada veri satırı yok.");
-    const delim = lines[0].includes(";") ? ";" : ",";
-    const db = MockDB.load(), result = { added: 0, updated: 0, errorCount: 0, errors: [] };
-    lines.slice(1).forEach((l, i) => {
-      const c = l.split(delim).map(x => x.trim()), o = {};
-      DATASET_KEYS.forEach((k, j) => { o[k] = c[j] || ""; });
-      if (!o.tcNo) { result.errors.push({ rowNumber: i + 2, reason: "Kimlik no boş olamaz." }); return; }
-      const idx = db.dataset.findIndex(r => r.tcNo === o.tcNo);
-      if (idx >= 0) { db.dataset[idx] = o; result.updated++; } else { db.dataset.push(o); result.added++; }
+  // POST /admin/documents/:id/googleform -> Google Form'a tekrar gönderir
+  resendGoogleForm(id) { return http("/admin/documents/" + id + "/googleform", { method: "POST" }); },
+
+  // POST /admin/ek17 {documentIds:[...]} -> Ek-17 .xlsx dosyası; sadece Tamamlandı belgeler, tek bölüm + tek öğretim yılı (değilse 409)
+  async downloadEk17(ids) {
+    const res = await fetch(CONFIG.API_BASE + "/admin/ek17", {
+      method: "POST", headers: { Authorization: "Bearer " + Session.token(), "Content-Type": "application/json" },
+      body: JSON.stringify({ documentIds: ids })
     });
-    result.errorCount = result.errors.length;
-    MockDB.save(db);
-    return result;
+    if (!res.ok) throw new Error(errorText(await res.json().catch(() => ({})), res.status));
+    downloadUrl(URL.createObjectURL(await res.blob()), "Ek-17.xlsx");
   },
 
-  // GET /admin/dataset -> [DatasetRecordResponse] (kimlik no maskeli)
-  async getDataset() {
-    if (!CONFIG.USE_MOCK) return (await http("/admin/dataset")).map(fromApiDataset);
-    await wait();
-    return MockDB.load().dataset.map(r => ({ ...r, tcNo: maskTc(r.tcNo) }));
-  }
+  // POST /admin/dataset/import (multipart: file) -> { added, updated, errorCount, errors:[{rowNumber, reason}] }
+  uploadDataset(file) { const fd = new FormData(); fd.append("file", file); return http("/admin/dataset/import", { method: "POST", body: fd, isForm: true }); },
+  // GET /admin/dataset (kimlik no maskeli)
+  async getDataset() { return (await http("/admin/dataset")).map(fromApiDataset); }
 };
 
-/* ---------- 4) Ortak yardımcılar ---------- */
+/* ---------- 3) Ortak yardımcılar ---------- */
 function esc(v) { const d = document.createElement("div"); d.textContent = v == null ? "" : String(v); return d.innerHTML; }
 function fmtDateTime(iso) { return iso ? new Date(iso).toLocaleString("tr-TR") : "-"; }
 function statusBadge(s) { return '<span class="badge badge-' + esc(s) + '">' + esc(STATUS_LABEL[s] || s) + "</span>"; }
+
+function downloadUrl(url, name) {
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
 
 function toast(text, type) {
   const el = document.createElement("div");
@@ -355,25 +250,35 @@ function toast(text, type) {
   setTimeout(() => el.remove(), 3500);
 }
 
-// Karşılaştırma sonucu: teslime hazır mı, değilse hangi alanlar uyuşmuyor
+// Rapor ekranı: kurallardan çıkan sorunlar gruplara göre (sözleşme 5.3)
+function issuesHtml(issues) {
+  if (!issues || !issues.length) return "";
+  const byGroup = {};
+  issues.forEach(i => { const g = i.group || "Diğer"; (byGroup[g] = byGroup[g] || []).push(i); });
+  const order = GROUP_ORDER.filter(g => byGroup[g]).concat(Object.keys(byGroup).filter(g => !GROUP_ORDER.includes(g)));
+  return '<div class="issues">' + order.map(g =>
+    '<div class="issue-group"><h4>' + esc(g) + "</h4><ul>" + byGroup[g].map(i =>
+      '<li class="sev-' + esc(i.severity) + '"><span class="sev">' + (i.severity === "error" ? "Hata" : "Uyarı") + "</span> " +
+      esc(i.message) + (i.suggestion ? ' <em class="sugg">' + esc(i.suggestion) + "</em>" : "") + "</li>").join("") +
+    "</ul></div>").join("") + "</div>";
+}
+
+// Karşılaştırma sonucu: teslime hazır mı, uyuşmayanlar ve kural sorunları
 function cmpHtml(c) {
   if (!c) return "";
   const note = c.note ? '<p class="note">' + esc(c.note) + "</p>" : "";
-  if (c.ready) return '<p class="ready">' + (c.byAdmin
-    ? "Teslime hazır: belge admin tarafından onaylandı."
-    : "Teslime hazır: girilen bilgiler belgeyle ve veri setiyle uyuşuyor.") + "</p>" + note;
-  let html = '<p class="not-ready">Teslime hazır değil.</p>' + note;
+  let html = c.ready
+    ? '<p class="ready">' + (c.byAdmin ? "Teslime hazır: belge admin tarafından onaylandı." : "Teslime hazır: girilen bilgiler belgeyle ve veri setiyle uyuşuyor.") + "</p>" + note
+    : '<p class="not-ready">Teslime hazır değil.</p>' + note;
   if (c.mismatches && c.mismatches.length) {
-    // Kaynak: uyuşmazlığın belgeden okunan bilgiyle mi, test veri setiyle mi olduğu
     html += '<div class="table-wrap"><table class="cmp"><thead><tr><th>Alan</th><th>Girilen</th><th>Bulunan</th><th>Kaynak</th></tr></thead><tbody>' +
       c.mismatches.map(m => "<tr><td>" + esc(m.label || fieldLabel(m.field)) + "</td><td>" + esc(m.entered) + "</td><td>" +
-        esc(m.found) + "</td><td>" + esc(m.source === "belge" ? "Belge" : "Veri seti") + "</td></tr>").join("") +
-      "</tbody></table></div>";
+        esc(m.found) + "</td><td>" + esc(m.source === "belge" ? "Belge" : "Veri seti") + "</td></tr>").join("") + "</tbody></table></div>";
   }
-  return html;
+  return html + issuesHtml(c.issues);
 }
 
-/* ---------- 5) Session ---------- */
+/* ---------- 4) Session ---------- */
 const Session = {
   save({ token, user }) { sessionStorage.setItem("staj_session", JSON.stringify({ token, user })); },
   get() { try { return JSON.parse(sessionStorage.getItem("staj_session")); } catch (e) { return null; } },
@@ -384,7 +289,6 @@ const Session = {
   require(role) {
     const u = this.user();
     if (!u) { window.location.href = "index.html"; return null; }
-    // Oturum silinmezse giriş sayfası kullanıcıyı geri gönderir ve 403 mesajı görünmez.
     if (u.role !== role) { this.clear(); window.location.href = "index.html?reason=forbidden"; return null; }
     return u;
   },
@@ -395,7 +299,7 @@ const Session = {
   }
 };
 
-/* ---------- 6) Giriş / Kayıt sayfası ---------- */
+/* ---------- 5) Giriş / Kayıt sayfası ---------- */
 (function initAuthPage() {
   const form = document.getElementById("auth-form");
   if (!form) return;

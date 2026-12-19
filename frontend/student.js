@@ -4,33 +4,27 @@
   if (!user) return;
 
   const $ = id => document.getElementById(id);
-  const list = $("doc-list"), empty = $("empty"), dlg = $("upload-dialog");
-  const form = $("doc-form"), fileInput = $("file"), msg = $("form-message"), submitBtn = $("submit-btn");
-  let replaceId = null;
+  const list = $("doc-list"), empty = $("empty");
+  let replaceId = null, currentDoc = null;
 
   $("user-name").textContent = user.username;
   $("logout-btn").addEventListener("click", () => Session.logout());
 
-  // Ek-16 bilgilerini elle girme formu
-  function fieldInput(k, type, hint) {
-    if (type === "select") // sağlık yardım statüsü: Ek-16'daki 6 seçenek
-      return '<select id="f_' + k + '" name="' + k + '"><option value="">Seçiniz</option>' +
-        SAGLIK_SECENEKLERI.map((s, i) => '<option value="' + esc(s) + '">' + (i + 1) + "- " + esc(s) + "</option>").join("") + "</select>";
-    return '<input id="f_' + k + '" name="' + k + '" type="' + type + '"' + (hint ? ' placeholder="' + esc(hint) + '"' : "") + ">";
-  }
-  $("fields").innerHTML = FIELDS.map(([k, label, type, hint]) =>
-    '<div class="field"><label for="f_' + k + '">' + esc(label) + "</label>" + fieldInput(k, type, hint) + "</div>"
-  ).join("");
+  function note(el, text) { el.textContent = text; el.className = "message is-error"; el.hidden = !text; }
 
-  function showMessage(text) { msg.textContent = text; msg.className = "message is-error"; msg.hidden = !text; }
+  /* ---------- Google Form adresi ---------- */
+  api.getGoogleForm().then(r => { $("gf-url").value = r.url || ""; }).catch(() => {});
+  $("gf-save").addEventListener("click", async () => {
+    try { await api.saveGoogleForm($("gf-url").value.trim()); toast("Google Form adresi kaydedildi."); }
+    catch (err) { $("gf-popup-text").textContent = err.message; $("gf-popup").showModal(); } // geçersiz adres: pop-up
+  });
+  $("gf-popup-close").addEventListener("click", () => $("gf-popup").close());
 
-  function openForm(doc) {
-    form.reset(); showMessage("");
-    replaceId = doc ? doc.id : null;
-    $("dlg-title").textContent = doc ? "Düzelt ve yeniden yükle" : "Evrak yükle";
-    const base = doc ? doc.data : { email: user.email };
-    FIELDS.forEach(([k]) => { $("f_" + k).value = base[k] || ""; });
-    dlg.showModal();
+  /* ---------- Belge listesi ---------- */
+  function gfLine(d) {
+    if (d.status !== "completed" || !d.googleFormStatus) return "";
+    const t = { gonderildi: "Google Form'a gönderildi.", hata: "Google Form'a gönderilemedi: " + d.googleFormError, yok: "Google Form adresi girilmediği için gönderilmedi." }[d.googleFormStatus] || "";
+    return t ? '<p class="note">' + esc(t) + "</p>" : "";
   }
 
   function render(docs) {
@@ -38,72 +32,148 @@
     list.innerHTML = docs.slice().reverse().map(d => {
       const actions = d.status === "completed"
         ? '<p class="note">Bu belge tamamlandı, değiştirilemez ve silinemez.</p>'
-        : '<div class="row-actions"><button type="button" class="btn" data-act="redo" data-id="' + d.id + '">Düzelt ve yeniden yükle</button>' +
+        : '<div class="row-actions"><button type="button" class="btn btn-solid" data-act="info" data-id="' + d.id + '">Bilgilerimi gir / düzenle</button>' +
+          '<button type="button" class="btn" data-act="redo" data-id="' + d.id + '">Dosyayı yeniden yükle</button>' +
           '<button type="button" class="btn" data-act="del" data-id="' + d.id + '">Sil</button></div>';
       return '<li class="app-item"><header><h3>' + esc(d.fileName) + "</h3>" + statusBadge(d.status) + "</header>" +
-        '<div class="muted">Yüklenme: ' + fmtDateTime(d.uploadedAt) + "</div>" + cmpHtml(d.comparison) + actions + "</li>";
+        '<div class="muted">Yüklenme: ' + fmtDateTime(d.uploadedAt) + "</div>" + cmpHtml(d.comparison) + gfLine(d) + actions + "</li>";
     }).join("");
   }
 
   // Belge arka planda analiz edilir; "Yüklendi" durumunda belge varken liste 3 saniyede bir yenilenir.
-  let refreshTimer = null;
+  let docs = [], refreshTimer = null;
   async function load() {
     clearTimeout(refreshTimer);
     try {
-      const docs = await api.getMyDocuments();
+      docs = await api.getMyDocuments();
       render(docs);
       if (docs.some(d => d.status === "uploaded")) refreshTimer = setTimeout(load, 3000);
     } catch (err) { toast(err.message, "error"); }
   }
 
-  $("upload-btn").addEventListener("click", () => openForm(null));
-  $("cancel-btn").addEventListener("click", () => dlg.close());
-
   list.addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-act]");
     if (!b) return;
-    const id = Number(b.dataset.id);
-    if (b.dataset.act === "redo") {
-      const docs = await api.getMyDocuments();
-      return openForm(docs.find(d => d.id === id));
-    }
+    const doc = docs.find(d => d.id === Number(b.dataset.id));
+    if (!doc) return;
+    if (b.dataset.act === "info") return openManual(doc);
+    if (b.dataset.act === "redo") return openUpload(doc.id);
     if (!confirm("Bu belgeyi silmek istediğine emin misin?")) return;
-    try { await api.deleteDocument(id); toast("Belge silindi."); load(); } catch (err) { toast(err.message, "error"); }
+    try { await api.deleteDocument(doc.id); toast("Belge silindi."); load(); } catch (err) { toast(err.message, "error"); }
   });
 
-  form.addEventListener("submit", async (e) => {
+  /* ---------- Dosya yükleme (sadece dosya) ---------- */
+  const upDlg = $("upload-dialog");
+  function openUpload(id) {
+    replaceId = id || null;
+    $("upload-form").reset(); note($("up-message"), "");
+    $("up-title").textContent = id ? "Dosyayı yeniden yükle" : "Evrak yükle";
+    upDlg.showModal();
+  }
+  $("upload-btn").addEventListener("click", () => openUpload(null));
+  $("up-cancel").addEventListener("click", () => upDlg.close());
+
+  $("upload-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const data = {};
-    FIELDS.forEach(([k]) => { data[k] = $("f_" + k).value.trim(); });
-    const missing = FIELDS.filter(([k]) => !data[k]).map(f => f[1]);
-    if (missing.length) return showMessage("Şu alanları doldur: " + missing.join(", "));
-    if (data.stajBitis <= data.stajBaslangic) {
-  return showMessage("Staj bitiş tarihi, başlangıç tarihinden sonra olmalı.");
-}
-
-    const file = fileInput.files[0];
-    if (!file) return showMessage("Bir belge seç.");
+    const file = $("file").files[0];
+    if (!file) return note($("up-message"), "Bir belge seç.");
     if (!ALLOWED_EXT.includes(extOf(file.name))) {
-      fileInput.value = "";
-      return showMessage("Desteklenmeyen format. Sadece .doc, .docx, .pdf, .jpeg ve .png yükleyebilirsin.");
+      $("file").value = "";
+      return note($("up-message"), "Desteklenmeyen format. Sadece .doc, .docx, .pdf, .jpeg ve .png yükleyebilirsin.");
     }
-
-    showMessage(""); submitBtn.disabled = true; submitBtn.textContent = "Yükleniyor...";
+    note($("up-message"), ""); $("up-submit").disabled = true; $("up-submit").textContent = "Yükleniyor...";
     try {
-      const doc = await api.uploadDocument({ data, file, replaceId });
-      dlg.close();
-      // Belge arka planda analiz edilir; sonuç birkaç saniye içinde listede görünür.
-      let text = !doc.comparison ? "Evrak yüklendi, inceleniyor..."
-        : doc.comparison.ready ? "Evrak yüklendi, teslime hazır." : "Evrak yüklendi, uyuşmayan alanlar var.";
-      // Belge okunamadıysa sebebi gösterilir.
+      const doc = await api.uploadDocument({ file, replaceId });
+      upDlg.close();
+      let text = "Evrak yüklendi, inceleniyor. Şimdi \"Bilgilerimi gir\" ile bilgilerini ekle.";
       if (doc.parse && !doc.parse.isReadable && doc.parse.reason) text += " Not: " + doc.parse.reason;
       toast(text);
       load();
-    } catch (err) {
-      showMessage(err.message);
-    } finally {
-      submitBtn.disabled = false; submitBtn.textContent = "Yükle";
-    }
+    } catch (err) { note($("up-message"), err.message); }
+    finally { $("up-submit").disabled = false; $("up-submit").textContent = "Yükle"; }
+  });
+
+  /* ---------- Elle giriş formu ---------- */
+  const manDlg = $("manual-dialog");
+
+  function input(k, type, hint, options) {
+    if (type === "select")
+      return '<select id="f_' + k + '" name="' + k + '"><option value="">Seçiniz</option>' +
+        options.map((s, i) => '<option value="' + esc(s) + '">' + (k === "saglikYardimi" ? (i + 1) + "- " : "") + esc(s) + "</option>").join("") + "</select>";
+    return '<input id="f_' + k + '" name="' + k + '" type="' + type + '"' + (hint ? ' placeholder="' + esc(hint) + '"' : "") + ">";
+  }
+  function field([k, label, type, hint, options]) {
+    return '<div class="field"><label for="f_' + k + '">' + esc(label) + "</label>" + input(k, type, hint, options) + "</div>";
+  }
+
+  // Bölümler; "Staj dönemi" altına gün seçimi, "Çalışan sayıları" altına mühendis uyarı kutusu eklenir.
+  const dayBox = '<div class="field"><label>Haftalık staj günleri</label><div class="day-checks">' +
+    DAYS.map(([c, n]) => '<label class="chk"><input type="checkbox" name="gun" value="' + c + '"> ' + n + "</label>").join("") +
+    '</div><p id="gun-sonuc" class="hint"></p></div>';
+  const engBox = '<div id="eng-box" class="eng-box" hidden><strong>Mühendis sayısı 5\'ten az.</strong> ' +
+    'Mühendislerin hangi bölümden mezun olduğunu yaz.<div class="field"><label for="f_muhendisBolumu">Mühendislerin mezuniyet bölümü</label>' +
+    '<input id="f_muhendisBolumu" name="muhendisBolumu" type="text"></div></div>';
+
+  $("manual-fields").innerHTML = FORM_SECTIONS.map(s =>
+    '<h3 class="sec-title">' + esc(s.title) + '</h3><div class="grid2">' + s.fields.map(field).join("") + "</div>" +
+    (s.title === "Staj dönemi" ? dayBox : "") + (s.title === "Çalışan sayıları" ? engBox : "")
+  ).join("");
+
+  function updateEng() {
+    const n = parseInt($("f_muhendisSayisi").value, 10);
+    $("eng-box").hidden = !(n >= 0 && n < 5);
+  }
+  $("f_muhendisSayisi").addEventListener("input", updateEng);
+
+  // Staj günü seçimi: tarih ve gün değişince gün sayısı sunucudan hesaplanır
+  const checkedDays = () => Array.from(document.querySelectorAll('input[name="gun"]:checked')).map(c => c.value);
+  let calcTimer = null;
+  function calcDays() {
+    clearTimeout(calcTimer);
+    calcTimer = setTimeout(async () => {
+      const b = $("f_stajBaslangic").value, e = $("f_stajBitis").value, g = checkedDays().join(",");
+      const out = $("gun-sonuc");
+      if (!b || !e || !g) { out.textContent = ""; return; }
+      if (e <= b) { out.textContent = "Bitiş tarihi başlangıçtan sonra olmalı."; return; }
+      try {
+        const r = await api.hesaplaStajGunu(b, e, g);
+        out.textContent = "Hesaplanan staj günü: " + r.gunSayisi + (r.tatiller && r.tatiller.length ? " (resmi tatiller: " + r.tatiller.join(", ") + ")" : "");
+      } catch (err) { out.textContent = "Gün sayısı hesaplanamadı: " + err.message; }
+    }, 400);
+  }
+  ["f_stajBaslangic", "f_stajBitis"].forEach(id => $(id).addEventListener("change", calcDays));
+  document.querySelectorAll('input[name="gun"]').forEach(c => c.addEventListener("change", calcDays));
+
+  function openManual(doc) {
+    currentDoc = doc; note($("man-message"), "");
+    $("manual-form").reset();
+    const base = Object.assign({ email: user.email }, doc.data);
+    ALL_FIELDS.forEach(([k]) => { const el = $("f_" + k); if (el) el.value = base[k] || ""; });
+    const days = (base.stajGunleri || "").split(",");
+    document.querySelectorAll('input[name="gun"]').forEach(c => { c.checked = days.includes(c.value); });
+    updateEng(); calcDays();
+    manDlg.showModal();
+  }
+  $("man-cancel").addEventListener("click", () => manDlg.close());
+
+  $("manual-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const data = {};
+    ALL_FIELDS.forEach(([k]) => { const el = $("f_" + k); if (el) data[k] = el.value.trim(); });
+    data.stajGunleri = checkedDays().join(",");
+    const n = parseInt(data.muhendisSayisi, 10);
+    if (!(n >= 0 && n < 5)) data.muhendisBolumu = ""; // bölüm sadece mühendis < 5 ise sorulur
+    if (data.stajBaslangic && data.stajBitis && data.stajBitis <= data.stajBaslangic)
+      return note($("man-message"), "Staj bitiş tarihi, başlangıç tarihinden sonra olmalı.");
+
+    note($("man-message"), ""); $("man-submit").disabled = true; $("man-submit").textContent = "Kaydediliyor...";
+    try {
+      const doc = await api.saveManualData(currentDoc.id, data);
+      manDlg.close();
+      toast(doc.comparison && doc.comparison.ready ? "Bilgiler kaydedildi, belge teslime hazır." : "Bilgiler kaydedildi. Raporda düzeltilecek yerler var.");
+      load();
+    } catch (err) { note($("man-message"), err.message); }
+    finally { $("man-submit").disabled = false; $("man-submit").textContent = "Kaydet ve kontrol et"; }
   });
 
   load();
