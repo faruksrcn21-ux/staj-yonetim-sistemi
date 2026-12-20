@@ -34,6 +34,7 @@ builder.Services.AddValidationModule();
 builder.Services.AddOcrModule(builder.Configuration);
 builder.Services.AddDocumentAnalysisModule();
 builder.Services.AddEk17Module();
+builder.Services.AddGoogleFormModule();
 
 var jwtSection = builder.Configuration.GetSection(JwtOptions.SectionName);
 builder.Services.Configure<JwtOptions>(jwtSection);

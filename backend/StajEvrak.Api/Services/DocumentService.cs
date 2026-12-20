@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using StajEvrak.Api.Data;
+using StajEvrak.Api.GoogleForm;
 using StajEvrak.Api.Models;
 using StajEvrak.Api.Storage;
 
@@ -22,11 +23,13 @@ public class DocumentService
 {
     private readonly AppDbContext _db;
     private readonly IDocumentFileStore _files;
+    private readonly IGoogleFormSubmitter _googleForm;
 
-    public DocumentService(AppDbContext db, IDocumentFileStore files)
+    public DocumentService(AppDbContext db, IDocumentFileStore files, IGoogleFormSubmitter googleForm)
     {
         _db = db;
         _files = files;
+        _googleForm = googleForm;
     }
 
     public Task<List<Document>> GetByUserAsync(int userId) =>
@@ -86,8 +89,13 @@ public class DocumentService
     public Task<DocumentOperationResult> StartReviewAsync(int documentId) =>
         ChangeStatusAsync(documentId, d => d.StartReview());
 
-    public Task<DocumentOperationResult> ApproveAsync(int documentId) =>
-        ChangeStatusAsync(documentId, d => d.Approve());
+    public async Task<DocumentOperationResult> ApproveAsync(int documentId)
+    {
+        var result = await ChangeStatusAsync(documentId, d => d.Approve());
+        if (result.Status == DocumentOperationStatus.Success && result.Document is not null)
+            await _googleForm.TrySubmitAfterApprovalAsync(result.Document);
+        return result;
+    }
 
     public Task<DocumentOperationResult> MarkDefectiveAsync(int documentId, string reason) =>
         ChangeStatusAsync(documentId, d => d.MarkDefective(reason));
