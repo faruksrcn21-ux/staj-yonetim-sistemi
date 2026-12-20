@@ -12,6 +12,7 @@ import time
 
 from fastapi import FastAPI, File, UploadFile
 
+import digits
 import layout
 import sections
 import textfix
@@ -57,6 +58,7 @@ async def analyze(file: UploadFile = File(...)) -> dict:
     masks = sections.Page(page)
     checkboxes = sections.apply_checkboxes(masks, boxes)   # kutu metinlerini "2-☒" yapar
     found_sections = sections.detect_sections(masks, boxes)
+    digits.reread(masks, boxes)   # sayı alanlarını yalnız rakamla yeniden okur
 
     cells = layout.to_cells(boxes, layout.horizontal_lines(page), to_points(page))
     result = {

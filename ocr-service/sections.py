@@ -315,8 +315,33 @@ def _approval(page: Page, boxes: list[TextBox], heading: str):
     if cell is None:
         return None
 
-    filled = [b for b in boxes if _inside(b, cell) and not _is_template(b.text)]
+    inside = [b for b in boxes if _inside(b, cell)]
+    filled = [b for b in _answer_row(inside) if not _is_template(b.text)]
     return {"empty": not filled, "confidence": 0.8 if not filled else min(0.95, 0.6 + 0.1 * len(filled))}
+
+
+def _answer_row(inside: list[TextBox]) -> list[TextBox]:
+    """Onay kutusunda elle yazılacak yer "Tarih:" / "İmza:" satırıdır; üstü basılı açıklamadır.
+
+    Fotoğrafta açıklamanın satırları tek kutu olarak okunup "52" gibi anlamsız bir metne dönüşebilir;
+    o yüzden açıklamanın bulunduğu üst kısım hiç sayılmaz.
+    """
+    labels = [b for b in inside if _is_date_or_signature_label(b.text)]
+    if labels:
+        row_top = min(b.top for b in labels) - 0.8 * max(b.height for b in labels)
+        return [b for b in inside if (b.top + b.bottom) / 2 >= row_top]
+    # Etiketler okunamadı: birkaç satırı kapsayan kutular basılı açıklamanın birleşmiş okunuşudur.
+    heights = sorted(b.height for b in inside)
+    usual = heights[len(heights) // 2] if heights else 0
+    return [b for b in inside if b.height <= 2 * usual]
+
+
+def _is_date_or_signature_label(text: str) -> bool:
+    """"Tarih:" ya da "İmza:" (OCR bozmuş olsa da: "Inva:")."""
+    if not re.fullmatch(r"\W*\w{2,8}\s*:?\s*", text):
+        return False
+    word = _simple(text)
+    return any(SequenceMatcher(None, word, label).ratio() >= 0.5 for label in ("tarih", "imza"))
 
 
 def _is_template(text: str) -> bool:
