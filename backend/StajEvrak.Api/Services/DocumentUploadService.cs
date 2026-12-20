@@ -25,16 +25,18 @@ public class DocumentUploadService
     private readonly IDocumentRepository _repository;
     private readonly DocumentService _documents;
     private readonly DocumentAnalysisQueue _analysis;
+    private readonly ILogger<DocumentUploadService> _logger;
 
     public DocumentUploadService(
         UploadedFileValidator validator, IDocumentFileStore store, IDocumentRepository repository,
-        DocumentService documents, DocumentAnalysisQueue analysis)
+        DocumentService documents, DocumentAnalysisQueue analysis, ILogger<DocumentUploadService> logger)
     {
         _validator = validator;
         _store = store;
         _repository = repository;
         _documents = documents;
         _analysis = analysis;
+        _logger = logger;
     }
 
     public async Task<UploadResult> UploadAsync(
@@ -79,12 +81,24 @@ public class DocumentUploadService
         var oldPath = document.FilePath;
 
         var newPath = await _store.SaveAsync(content, validation.Extension);
+        // Sadece dosya gönderildiyse öğrencinin daha önce girdiği bilgiler korunur;
+        // düzeltilmiş belgeyi yükleyen öğrenci formu baştan doldurmak zorunda kalmaz.
         document.ReplaceFile(
-            Path.GetFileName(fileName), newPath, validation.Extension, DateTime.UtcNow, manualFormData);
+            Path.GetFileName(fileName), newPath, validation.Extension, DateTime.UtcNow,
+            manualFormData ?? document.ManualFormData);
         await _repository.SaveChangesAsync();
-
-        _store.Delete(oldPath);
         _analysis.Enqueue(document.Id);
+
+        // Eski dosyanın silinmesi temizliktir: başarısız olursa (dosya o an başka işlemde açık)
+        // yeni dosya zaten kaydedildiği için yükleme yine başarılı sayılır.
+        try
+        {
+            _store.Delete(oldPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Eski belge dosyası silinemedi: {Path}", oldPath);
+        }
         return UploadResult.Success(document);
     }
 }

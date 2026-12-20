@@ -31,10 +31,12 @@ Servis kapalıysa backend çökmez; görsel belge "okunamadı" notuyla admin inc
 - `page.py`: PDF'i resme çevirir, eğik fotoğrafı düzleştirir.
 - `segment.py`: yazı kutularını OpenCV ile bulur (tablo çizgileri silinir, harfler birleştirilir).
 - `ocr_engine.py`: kutuların içindeki yazıyı EasyOCR ile okur.
-- `textfix.py`: OCR hatalarını düzeltir (etiketler bilinen Ek-16 etiketlerine, telefon/e-posta değerleri).
+- `textfix.py`: OCR hatalarını düzeltir (etiketler bilinen Ek-16 etiketlerine, boşlukları kaybolmuş etiketler
+  de; telefon/e-posta değerleri; tiresi kaybolmuş öğretim yılı "20262027" -> "2026-2027").
 - `digits.py`: TC, öğrenci no, tarih, telefon ve sayı alanlarını yeniden okur. İlk okuma alana uygun değilse
   (geçersiz tarih, sağlaması tutmayan TC, harf karışmış numara) önce el yazısı rakam ağı, o da olmazsa
   yalnız rakama izin verilen EasyOCR denenir. Tarih/telefonu backend'in beklediği biçime getirir.
+  E/H sorularının (yurt dışı, hafta sonu, ücret) cevabını da yalnız E ya da H olarak okur ("4" -> "H").
 - `handdigits.py`: el yazısı rakamları tek tek ayırıp MNIST ile eğitilmiş küçük bir sinir ağıyla okur
   (EasyOCR halkalı "2"yi "8"/"Q" okuyor). Model `models/digit_cnn.pt` (~2 MB); yeniden eğitmek için
   `tools/train_digits.py`.

@@ -10,6 +10,8 @@ Her değer için sırayla:
   1. İlk okuma temiz ve alana uygunsa (geçerli tarih, sağlaması tutan TC, +90 telefon) aynen kalır.
   2. Değilse el yazısı rakam ağı (handdigits.py) okur; sonuç güvenli ve alana uygunsa o alınır.
   3. O da olmazsa EasyOCR yalnız rakama izin verilerek bir daha okur.
+
+E/H sorularının (yurt dışı, hafta sonu, ücret) cevabı da aynı yolla yalnız E ya da H olarak okunur.
 """
 
 import re
@@ -41,8 +43,13 @@ FIELDS = {
     "Faks No": "phone",
     "Çalışan Sayısı": "number",
     "Mühendis Sayısı": "number",
+    # E/H soruları: el yazısı "H" sık sık "4" okunur, burada yalnız E ve H harflerine izin verilir
+    "Yurtdışı Stajımı? (E/H)": "yesno",
+    "Hafta Sonu Çalışılıyor mu? (E / H)": "yesno",
+    "Ücret Alıyor mu? (E / H)": "yesno",
 }
-ALLOWED = {"tc": DIGITS, "number": DIGITS, "date": DATE, "phone": PHONE}
+YES_NO = "EH"
+ALLOWED = {"tc": DIGITS, "number": DIGITS, "date": DATE, "phone": PHONE, "yesno": YES_NO}
 _FIELDS = {_simple(label): kind for label, kind in FIELDS.items()}
 _LABELS = {_simple(label) for label in LABELS}
 
@@ -69,6 +76,9 @@ def reread(page, boxes: list[TextBox]) -> int:
         if kind is None:
             continue
         cell, values = _values_of(page, boxes, label)
+        if kind == "yesno":
+            changed += _reread_yes_no(gray, values)
+            continue
         for line in _lines(values):
             old = " ".join(b.text for b in line)
             if not _looks_numeric(old, strict=kind == "phone"):
@@ -95,6 +105,21 @@ def reread(page, boxes: list[TextBox]) -> int:
                 changed += 1
             else:
                 box.text = _tidy(old, kind) + suffix if clean else old
+    return changed
+
+
+def _reread_yes_no(gray: np.ndarray, values: list[TextBox]) -> int:
+    """E/H hücresindeki tek harflik yazıyı yalnız E ya da H olarak okur ("4" -> "H")."""
+    changed = 0
+    for box in values:
+        compact = box.text.replace(" ", "")
+        if compact.upper() in ("E", "H"):
+            box.text = compact.upper()
+        elif 0 < len(compact) <= 2:
+            text, confidence = _read(gray, box, YES_NO)
+            if text in ("E", "H"):
+                box.text, box.confidence = text, confidence
+                changed += 1
     return changed
 
 

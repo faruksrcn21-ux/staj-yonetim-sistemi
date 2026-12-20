@@ -38,7 +38,9 @@ public class OcrServiceClient
         try
         {
             using var content = new MultipartFormDataContent();
-            using var file = new StreamContent(File.OpenRead(filePath));
+            // Dosya belleğe okunup hemen kapatılır: OCR sürerken (10-20 sn) açık kalırsa öğrenci
+            // bu arada yeniden yüklediğinde eski dosya silinemez.
+            using var file = new ByteArrayContent(File.ReadAllBytes(filePath));
             file.Headers.ContentType = new MediaTypeHeaderValue(ContentTypeOf(filePath));
             content.Add(file, "file", Path.GetFileName(filePath));
 
@@ -53,7 +55,7 @@ public class OcrServiceClient
             using var stream = reply.Content.ReadAsStream();
             response = JsonSerializer.Deserialize<OcrResponse>(stream, Json);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException)
         {
             _logger.LogWarning(ex, "OCR servisine ulaşılamadı: {BaseUrl}", _http.BaseAddress);
             return ParsedDocument.NotReadable("Görüntü işleme servisine ulaşılamadı; belgeyi admin inceleyecek.");

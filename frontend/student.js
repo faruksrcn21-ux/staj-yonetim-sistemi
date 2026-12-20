@@ -147,7 +147,11 @@
   function openManual(doc) {
     currentDoc = doc; note($("man-message"), "");
     $("manual-form").reset();
-    const base = Object.assign({ email: user.email }, doc.data);
+    // Bu belgeye henüz bilgi girilmediyse form, öğrencinin en son kaydettiği bilgilerle dolu açılır
+    // (her belgede ~30 alanı baştan yazmasın; değiştirmek isterse düzenler).
+    const hasData = d => d.data && Object.keys(d.data).length > 0;
+    const last = docs.filter(d => d.id !== doc.id && hasData(d)).sort((a, b) => b.id - a.id)[0];
+    const base = Object.assign({ email: user.email }, hasData(doc) ? doc.data : (last ? last.data : {}));
     ALL_FIELDS.forEach(([k]) => { const el = $("f_" + k); if (el) el.value = base[k] || ""; });
     const days = (base.stajGunleri || "").split(",");
     document.querySelectorAll('input[name="gun"]').forEach(c => { c.checked = days.includes(c.value); });
