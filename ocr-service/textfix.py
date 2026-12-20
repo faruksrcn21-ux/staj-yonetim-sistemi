@@ -27,6 +27,10 @@ LABELS = [
 # olduğu için onlar hiç düzeltilmez.
 SIMILARITY = 0.82
 MIN_LABEL_LENGTH = 7
+# Uzun etiketlerde ("DAHA ÖNCE YAPTIĞI STAJ GÜN SAYISI") başka bir yazıyla karışma riski düşüktür,
+# fotoğraftaki küçük basılı harfler daha çok bozulduğu için daha az benzerlik yeterli sayılır.
+LONG_LABEL_LENGTH = 20
+LONG_SIMILARITY = 0.75
 
 _TR = str.maketrans("ıİğĞüÜşŞöÖçÇâÂîÎ", "iigguussoocc aaii".replace(" ", ""))
 
@@ -43,14 +47,22 @@ def fix_label(text: str) -> str:
     simple = _simple(text)
     if len(simple) < MIN_LABEL_LENGTH:
         return text
+    # Fotoğrafta küçük basılı etiketin boşlukları kaybolabilir: "DAINONCEYAPTIGISTNGUNSAYISI".
+    # Bu yüzden boşluksuz hâller de karşılaştırılır.
+    joined = simple.replace(" ", "")
     best, score = None, 0.0
     for simple_label, label in _SIMPLE_LABELS:
-        if abs(len(simple_label) - len(simple)) > 0.3 * len(simple_label):
+        joined_label = simple_label.replace(" ", "")
+        if abs(len(joined_label) - len(joined)) > 0.3 * len(joined_label):
             continue
-        ratio = SequenceMatcher(None, simple, simple_label).ratio()
+        ratio = max(SequenceMatcher(None, simple, simple_label).ratio(),
+                    SequenceMatcher(None, joined, joined_label).ratio())
         if ratio > score:
-            best, score = label, ratio
-    return best if best is not None and score >= SIMILARITY else text
+            best, score, best_length = label, ratio, len(joined_label)
+    if best is None:
+        return text
+    needed = LONG_SIMILARITY if best_length >= LONG_LABEL_LENGTH else SIMILARITY
+    return best if score >= needed else text
 
 
 _DIGIT_LOOKALIKES = str.maketrans({"I": "1", "l": "1", "|": "1", "O": "0", "o": "0"})
@@ -59,6 +71,7 @@ _PHONE_LOOKALIKES = str.maketrans({"/": "1", "|": "1", "I": "1", "l": "1", "o": 
 _PHONE_PLUS = re.compile(r"(?<![\d+])4\s?(90[\s\d]{10,14})")
 _PLUS_BETWEEN_DIGITS = re.compile(r"(?<=\d)\+(?=\d)")
 _SHORT_PLUS_NUMBER = re.compile(r"^\+(\d{1,2})$")
+_ACADEMIC_YEAR = re.compile(r"(?<![\d.])(20\d\d)\s*[-–—~_.]?\s*(20\d\d)(?![\d.])")
 
 
 def fix_value(text: str) -> str:
@@ -81,6 +94,11 @@ def fix_value(text: str) -> str:
     # Yalnızca telefon görünümlü değerde yapılır; "01/02/2003" gibi tarihler (8 rakam) değişmez.
     if _PHONE_LIKE.match(text) and sum(ch.isdigit() for ch in text) >= 9:
         text = text.translate(_PHONE_LOOKALIKES)
+
+    # Öğretim yılındaki tire el yazısında kaybolur: "20262027 Yaz" -> "2026-2027 Yaz".
+    # Yalnız ardışık iki yıl düzeltilir; tarih ve numaralar buna uymaz.
+    text = _ACADEMIC_YEAR.sub(
+        lambda m: f"{m[1]}-{m[2]}" if int(m[2]) == int(m[1]) + 1 else m[0], text)
 
     # E-postada noktalar boşluk okunabilir: "ali.veli@ogr kocaeli edu.tr" -> "ali.veli@ogr.kocaeli.edu.tr"
     if "@" in text:

@@ -114,9 +114,30 @@ public class Ek16FieldExtractor
 
             // Birleşik alan: "10000000146 / T.C." → kimlik no ve uyruk
             var parts = raw.Split('/', 2);
+            if (parts.Length == 1 && cellsOfLabel.Count >= 2)
+                parts = SplitWithoutSlash(cellsOfLabel, label.Fields[1].Key == Ek16Keys.Telefon) ?? parts;
             for (var i = 0; i < label.Fields.Length && i < parts.Length; i++)
                 Add(found, label.Fields[i], parts[i]);
         }
+    }
+
+    // El yazısı fotoğrafta "/" okunmayabilir; değerler alt alta ya da yan yana ayrı hücrelerdeyse
+    // ilk hücre birinci alana, kalanı ikinci alana yazılır: "ali@kocaeli.edu.tr" + "+90 555 111 22 33".
+    // Telefon için kalan kısımda en az 7 rakam aranır; yoksa (ör. e-posta iki parçaya bölünmüş) bölünmez.
+    // Kimlik no / uyruk için ilk kısım kimlik numarasına benzemeli (en az 9 rakam); yoksa başka
+    // satırın yazısı karışmış olabilir ve uyruk sanılmasın diye bölünmez.
+    private static string[]? SplitWithoutSlash(List<TextCell> cells, bool secondIsPhone)
+    {
+        var ordered = cells.OrderBy(c => c.Y).ThenBy(c => c.X).ToList();
+        for (var k = 1; k < ordered.Count; k++)
+        {
+            var first = string.Join(" ", ordered.Take(k).Select(c => c.Text));
+            var second = string.Join(" ", ordered.Skip(k).Select(c => c.Text));
+            var fits = secondIsPhone ? second.Count(char.IsDigit) >= 7 : first.Count(char.IsDigit) >= 9;
+            if (fits)
+                return [first, second];
+        }
+        return null;
     }
 
     // Dar sütunda alt satırlara bölünmüş etiketi birleştirir ("SAĞLIK YARDIM" / "STATÜSÜ (*)").
