@@ -48,7 +48,7 @@
 
   function row(d, withCheck) {
     return "<tr>" + (withCheck ? '<td><input type="checkbox" class="ek17-chk" data-id="' + d.id + '" aria-label="Ek-17 için seç"></td>' : "") +
-      "<td>" + esc(d.studentName) + "</td><td>" + esc(d.studentNo) + "</td><td>" + esc(d.data.bolum) + "</td><td>" + esc(d.fileName) + "</td><td>" +
+      "<td>" + esc(d.studentName) + "</td><td>" + esc(d.studentNo) + "</td><td>" + esc(d.data.bolum) + '</td><td class="file-cell">' + esc(d.fileName) + "</td><td>" +
       fmtDateTime(d.uploadedAt) + "</td><td>" + statusBadge(d.status) + "</td><td>" + readyText(d) + "</td><td>" + esc(gfText(d)) +
       '</td><td><button type="button" class="btn" data-id="' + d.id + '">İncele</button></td></tr>';
   }

@@ -130,6 +130,7 @@ function fromApiDoc(d) {
     fileName: d.fileName, uploadedAt: d.uploadedAt,
     status: STATUS_FROM_API[d.status] || d.status,
     data, hasManual: Object.keys(data).length > 0,
+    parsed: parseJson(d.parsedData) || {}, // belgeden okunan alanlar (elle giriş formunda taslak olarak kullanılır)
     googleFormStatus: d.googleFormStatus || "", googleFormError: d.googleFormError || "",
     comparison: !hasReport && !d.isReadyForSubmission ? null : {
       ready: d.isReadyForSubmission,

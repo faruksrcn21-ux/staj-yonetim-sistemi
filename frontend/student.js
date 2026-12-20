@@ -144,15 +144,59 @@
   ["f_stajBaslangic", "f_stajBitis"].forEach(id => $(id).addEventListener("change", calcDays));
   document.querySelectorAll('input[name="gun"]').forEach(c => c.addEventListener("change", calcDays));
 
+  // Belgeden okunan değerleri form biçimine çevirir: "01.02.2003" -> "2003-02-01" (tarih kutusu),
+  // "2026-2027 Yaz" -> öğretim yılı "2026-2027" + yarıyıl "Yaz". Seçenekte olmayan değer boş kalır.
+  function draftFromParsed(parsed) {
+    const draft = {};
+    Object.entries(parsed || {}).forEach(([k, v]) => {
+      v = String(v || "").trim();
+      if (!v) return;
+      const el = $("f_" + k);
+      if (!el) return;
+      if (el.type === "date") {
+        const m = v.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+        if (m) draft[k] = m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+        return;
+      }
+      if (k === "teslimYili") {
+        const m = v.match(/(\d{4})\s*-\s*(\d{4})\s*(G[üu]z|Bahar|Yaz)?/i);
+        if (m) {
+          draft.teslimYili = m[1] + "-" + m[2];
+          if (m[3]) draft.yariyil = ["Güz", "Bahar", "Yaz"].find(s => s.toLowerCase().replace("ü", "u") === m[3].toLowerCase().replace("ü", "u"));
+        }
+        return;
+      }
+      if (el.tagName === "SELECT") {
+        const opt = Array.from(el.options).find(o => o.value && o.value.toLocaleLowerCase("tr") === v.toLocaleLowerCase("tr"));
+        if (opt) draft[k] = opt.value;
+        return;
+      }
+      draft[k] = v;
+    });
+    return draft;
+  }
+  // Öğrenci taslak alanı değiştirince sarı işaret kalkar
+  $("manual-fields").addEventListener("input", e => e.target.classList.remove("is-draft"));
+  $("manual-fields").addEventListener("change", e => e.target.classList.remove("is-draft"));
+
   function openManual(doc) {
     currentDoc = doc; note($("man-message"), "");
     $("manual-form").reset();
-    // Bu belgeye henüz bilgi girilmediyse form, öğrencinin en son kaydettiği bilgilerle dolu açılır
-    // (her belgede ~30 alanı baştan yazmasın; değiştirmek isterse düzenler).
-    const hasData = d => d.data && Object.keys(d.data).length > 0;
-    const last = docs.filter(d => d.id !== doc.id && hasData(d)).sort((a, b) => b.id - a.id)[0];
-    const base = Object.assign({ email: user.email }, hasData(doc) ? doc.data : (last ? last.data : {}));
-    ALL_FIELDS.forEach(([k]) => { const el = $("f_" + k); if (el) el.value = base[k] || ""; });
+    // Bu belgeye bilgi girildiyse form o bilgilerle açılır. Girilmediyse belgeden okunan değerler
+    // taslak olarak gelir; öğrenci kontrol edip düzeltir, "Kaydet"e basmadan hiçbir şey kaydedilmez.
+    const draft = doc.hasManual ? {} : draftFromParsed(doc.parsed);
+    const base = Object.assign({}, draft, { email: user.email }, doc.data);
+    ALL_FIELDS.forEach(([k]) => {
+      const el = $("f_" + k); if (!el) return;
+      el.value = base[k] || "";
+      el.classList.toggle("is-draft", !!draft[k] && el.value !== "" && el.value === draft[k]);
+    });
+    const draftCount = document.querySelectorAll("#manual-fields .is-draft").length;
+    $("man-draft").hidden = !draftCount;
+    $("man-draft").textContent = draftCount
+      ? draftCount + " alan belgeden okunan değerlerle taslak olarak dolduruldu (sarı alanlar). " +
+        "Okuma hatalı olabilir: her alanı belgenle karşılaştır, yanlışları düzelt, sonra kaydet."
+      : "";
     const days = (base.stajGunleri || "").split(",");
     document.querySelectorAll('input[name="gun"]').forEach(c => { c.checked = days.includes(c.value); });
     updateEng(); calcDays();
