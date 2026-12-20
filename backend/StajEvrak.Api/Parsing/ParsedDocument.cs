@@ -7,7 +7,8 @@ public sealed record TextCell(string Text, double X, double Y);
 
 // Belgeden okunan ham içerik; oluşturulduktan sonra değiştirilemez.
 // TableRows sadece Word'de dolu. Okunamayan belgede IsReadable false olur.
-// Ocr sadece OCR ile okunan (görsel/taranmış) belgede dolu: imza, kaşe, onay bölümleri, işaret kutuları.
+// Ocr, OCR ile okunan (görsel/taranmış) belgede ve Word (.docx) belgede dolu: imza, kaşe, onay bölümleri
+// (işaret kutuları yalnız OCR'da). Metinli PDF ve .doc belgede boştur.
 public sealed class ParsedDocument
 {
     public bool IsReadable { get; }

@@ -1,6 +1,6 @@
 namespace StajEvrak.Api.Validation.Rules;
 
-// OCR sonucu yoksa (Word veya metinli PDF) imza, kaşe ve onay kısımları otomatik kontrol edilemez.
+// İmza/kaşe bilgisi yoksa (metinli PDF, eski .doc) imza, kaşe ve onay kısımları otomatik kontrol edilemez.
 // Üç ayrı kural yerine tek bir uyarı verilir ve kontrol admine bırakılır (sözleşme 6.3).
 public class SignatureNoticeRule : ValidationRuleBase
 {
