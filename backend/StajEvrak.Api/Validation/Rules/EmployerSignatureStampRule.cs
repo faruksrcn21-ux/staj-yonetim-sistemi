@@ -2,7 +2,8 @@ using StajEvrak.Api.Ocr;
 
 namespace StajEvrak.Api.Validation.Rules;
 
-// ISVEREN_IMZA_KASE: işveren imzası ve kaşesi bulunmalı (doküman 6.4). OCR sonucuna bağlıdır.
+// ISVEREN_IMZA_KASE: işveren imzası ve kaşesi bulunmalı (doküman 6.4). OCR ya da Word okuyucusunun sonucuna
+// bağlıdır (Word'de kaşe/imza işveren tablosuna eklenmiş resimdir).
 public class EmployerSignatureStampRule : ValidationRuleBase
 {
     private static readonly (string Key, string Label)[] Sections =

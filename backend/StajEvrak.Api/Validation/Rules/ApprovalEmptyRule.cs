@@ -3,7 +3,7 @@ using StajEvrak.Api.Ocr;
 namespace StajEvrak.Api.Validation.Rules;
 
 // ONAY_EMPTY: öğrenci onay ve staj danışmanı onay kısımları boş olmalı (doküman 6.4).
-// Bu bilgi sadece OCR ile (fotoğraf/taranmış belge) bulunur; Word/metinli PDF'te SignatureNoticeRule tek uyarı verir.
+// Bu bilgi OCR (fotoğraf/taranmış belge) ve Word okuyucusundan gelir; metinli PDF ve .doc'ta SignatureNoticeRule tek uyarı verir.
 public class ApprovalEmptyRule : ValidationRuleBase
 {
     private static readonly (string Key, string Label)[] Sections =

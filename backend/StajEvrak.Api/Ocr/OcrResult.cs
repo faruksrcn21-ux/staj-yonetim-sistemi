@@ -4,7 +4,8 @@ namespace StajEvrak.Api.Ocr;
 public sealed record OcrSection(bool? Present = null, bool? Empty = null, double? Confidence = null);
 
 // OCR servisinin metin dışında bulduğu bilgiler: imza, kaşe, onay bölümleri ve işaret kutuları.
-// Metnin kendisi ParsedDocument.Lines / Cells içindedir. docx/pdf metninde bu nesne yoktur.
+// Metnin kendisi ParsedDocument.Lines / Cells içindedir. Word (.docx) okuyucusu da imza/kaşe ve onay
+// bölümlerini bu nesneyle verir (işaret kutuları boş); metinli PDF ve .doc belgede bu nesne yoktur.
 public sealed class OcrResult
 {
     public const string IsverenImza = "isverenImza";
