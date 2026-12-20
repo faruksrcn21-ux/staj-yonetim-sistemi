@@ -137,7 +137,8 @@ function fromApiDoc(d) {
       byAdmin: d.isReadyForSubmission && !hasReport, // rapor yoksa hazır olması admin onayından
       note: report ? (report.note || "") : (d.comparisonReport || ""),
       mismatches: report && Array.isArray(report.mismatches) ? report.mismatches : [],
-      issues: report && Array.isArray(report.issues) ? report.issues : []
+      issues: report && Array.isArray(report.issues) ? report.issues : [],
+      signatures: report && Array.isArray(report.signatures) ? report.signatures : []
     }
   };
 }
@@ -264,6 +265,17 @@ function issuesHtml(issues) {
     "</ul></div>").join("") + "</div>";
 }
 
+// İmza, kaşe ve onay kısımlarının durumu (Doküman 6.4): sorun olmasa da her zaman gösterilir.
+const SIGN_TEXT = { var: "Var", yok: "Yok", bos: "Boş", dolu: "Dolu", belirsiz: "Belirlenemedi" };
+function signaturesHtml(list) {
+  if (!list || !list.length) return "";
+  const ok = s => s.state === (s.key.endsWith("Onay") ? "bos" : "var");
+  return '<div class="signs"><h4>İmza, kaşe ve onay kontrolü</h4><ul>' + list.map(s => {
+    const cls = s.state === "belirsiz" ? "is-unknown" : (ok(s) ? "is-ok" : "is-bad");
+    return '<li class="' + cls + '"><span>' + esc(s.label) + "</span> <strong>" + esc(SIGN_TEXT[s.state] || s.state) + "</strong></li>";
+  }).join("") + "</ul></div>";
+}
+
 // Karşılaştırma sonucu: teslime hazır mı, uyuşmayanlar ve kural sorunları
 function cmpHtml(c) {
   if (!c) return "";
@@ -276,7 +288,7 @@ function cmpHtml(c) {
       c.mismatches.map(m => "<tr><td>" + esc(m.label || fieldLabel(m.field)) + "</td><td>" + esc(m.entered) + "</td><td>" +
         esc(m.found) + "</td><td>" + esc(m.source === "belge" ? "Belge" : "Veri seti") + "</td></tr>").join("") + "</tbody></table></div>";
   }
-  return html + issuesHtml(c.issues);
+  return html + signaturesHtml(c.signatures) + issuesHtml(c.issues);
 }
 
 /* ---------- 4) Session ---------- */

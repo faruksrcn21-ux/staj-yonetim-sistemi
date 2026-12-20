@@ -251,6 +251,12 @@ dialog.wide { width: min(860px, 96vw); max-height: 92vh; overflow-y: auto; }
 .issue-group li { padding: 0.35rem 0.6rem; margin-bottom: 0.25rem; border-left: 3px solid var(--line); background: var(--paper); font-size: 0.92rem; }
 .issue-group li.sev-error { border-left-color: var(--rejected); }
 .issue-group li.sev-warning { border-left-color: var(--pending); }
+.signs h4 { margin: 0.75rem 0 0.25rem; font-size: 0.95rem; }
+.signs ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.25rem; }
+.signs li { padding: 0.35rem 0.6rem; border-left: 3px solid var(--line); background: var(--paper); font-size: 0.92rem; }
+.signs li.is-ok { border-left-color: var(--approved); }
+.signs li.is-bad { border-left-color: var(--rejected); }
+.signs li.is-unknown { border-left-color: var(--pending); }
 .sev { font-weight: 600; margin-right: 0.35rem; }
 .sev-error .sev { color: var(--rejected); }
 .sev-warning .sev { color: var(--pending); }
