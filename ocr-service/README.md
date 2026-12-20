@@ -32,6 +32,12 @@ Servis kapalıysa backend çökmez; görsel belge "okunamadı" notuyla admin inc
 - `segment.py`: yazı kutularını OpenCV ile bulur (tablo çizgileri silinir, harfler birleştirilir).
 - `ocr_engine.py`: kutuların içindeki yazıyı EasyOCR ile okur.
 - `textfix.py`: OCR hatalarını düzeltir (etiketler bilinen Ek-16 etiketlerine, telefon/e-posta değerleri).
+- `digits.py`: TC, öğrenci no, tarih, telefon ve sayı alanlarını yeniden okur. İlk okuma alana uygun değilse
+  (geçersiz tarih, sağlaması tutmayan TC, harf karışmış numara) önce el yazısı rakam ağı, o da olmazsa
+  yalnız rakama izin verilen EasyOCR denenir. Tarih/telefonu backend'in beklediği biçime getirir.
+- `handdigits.py`: el yazısı rakamları tek tek ayırıp MNIST ile eğitilmiş küçük bir sinir ağıyla okur
+  (EasyOCR halkalı "2"yi "8"/"Q" okuyor). Model `models/digit_cnn.pt` (~2 MB); yeniden eğitmek için
+  `tools/train_digits.py`.
 - `layout.py`: kutuları tablo satırlarına oturtup backend'in beklediği hücrelere çevirir.
 - `sections.py`: işaret kutuları (☒/☐), işveren imza/kaşe ve öğrenci/danışman onay bölümleri.
 
